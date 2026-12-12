@@ -16,7 +16,13 @@ export default class SectionCategoriesPlugin extends Plugin {
     this.addCommand({
       id: "tag-section",
       name: "Tag current section",
-      editorCallback: (editor) => this.pickCategory(editor),
+      editorCallback: (editor) => this.pickCategory(editor, "replace"),
+    })
+
+    this.addCommand({
+      id: "add-extra-category",
+      name: "Add extra category to current section",
+      editorCallback: (editor) => this.pickCategory(editor, "add"),
     })
 
     this.addCommand({
@@ -39,7 +45,7 @@ export default class SectionCategoriesPlugin extends Plugin {
           item
             .setTitle("Tag section with category")
             .setIcon("palette")
-            .onClick(() => this.pickCategory(editor))
+            .onClick(() => this.pickCategory(editor, "replace"))
         )
       })
     )
@@ -55,7 +61,10 @@ export default class SectionCategoriesPlugin extends Plugin {
     return sectionAtLine(sections, editor.getCursor().line)
   }
 
-  pickCategory(editor: Editor): void {
+  // "replace" swaps the section's category for the chosen one.
+  // "add" keeps the existing categories and adds the chosen one.
+  // In both modes, choosing a category the section already has removes it.
+  pickCategory(editor: Editor, mode: "replace" | "add"): void {
     const section = this.currentSection(editor)
     if (!section) {
       new Notice("Put your cursor in a section under a heading first")
@@ -65,12 +74,21 @@ export default class SectionCategoriesPlugin extends Plugin {
       new Notice("Add a category in the Section Categories settings first")
       return
     }
-    new CategoryPickerModal(this.app, this.settings.categories, section.categories, (category) => {
-      // Picking a category the section already has removes it, otherwise it is added
+    const placeholder =
+      mode === "replace"
+        ? "Choose a category. Choosing the ticked one removes it."
+        : "Choose a category to add. Choosing a ticked one removes it."
+
+    new CategoryPickerModal(this.app, this.settings.categories, section.categories, placeholder, (category) => {
       const hasIt = section.categories.some((name) => sameName(name, category.name))
-      const updated = hasIt
-        ? section.categories.filter((name) => !sameName(name, category.name))
-        : [...section.categories, category.name]
+      let updated: string[]
+      if (hasIt) {
+        updated = section.categories.filter((name) => !sameName(name, category.name))
+      } else if (mode === "replace") {
+        updated = [category.name]
+      } else {
+        updated = [...section.categories, category.name]
+      }
       this.writeCategories(editor, section, updated)
     }).open()
   }

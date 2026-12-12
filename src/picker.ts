@@ -9,12 +9,18 @@ export class CategoryPickerModal extends FuzzySuggestModal<Category> {
   private current: string[]
   private onPick: (category: Category) => void
 
-  constructor(app: App, categories: Category[], current: string[], onPick: (category: Category) => void) {
+  constructor(
+    app: App,
+    categories: Category[],
+    current: string[],
+    placeholder: string,
+    onPick: (category: Category) => void
+  ) {
     super(app)
     this.categories = categories
     this.current = current
     this.onPick = onPick
-    this.setPlaceholder("Choose a category. Choosing a ticked one removes it.")
+    this.setPlaceholder(placeholder)
   }
 
   getItems(): Category[] {

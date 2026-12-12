@@ -9,9 +9,9 @@
   background-color: color-mix(in srgb, var(--sc-colour) 22%, transparent);
 }
 
-/* Makes the category marker line quieter */
+/* Makes the category marker text quieter without fading the band behind it */
 .sc-marker {
-  opacity: 0.55;
+  color: var(--text-faint);
   font-size: var(--font-smaller);
 }
 
