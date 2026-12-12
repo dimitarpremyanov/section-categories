@@ -2,16 +2,32 @@ import { Editor, MarkdownView, Notice, Plugin } from "obsidian"
 import type { EditorView } from "@codemirror/view"
 import { refreshEffect, sectionColourExtension } from "./editor"
 import { CategoryPickerModal } from "./picker"
-import { Section, findSections, formatMarker, sameName, sectionAtLine } from "./sections"
+import { createReadingProcessor } from "./reading"
+import { Section, findSections, formatMarker, sameName, sectionAtLine, sectionSignature } from "./sections"
 import { DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
 
 export default class SectionCategoriesPlugin extends Plugin {
   settings: SectionCategoriesSettings = structuredClone(DEFAULT_SETTINGS)
 
+  // The last known section summary of each note, used to spot when reading view needs redrawing
+  private signatures = new Map<string, string>()
+
   async onload(): Promise<void> {
     await this.loadSettings()
     this.addSettingTab(new SectionCategoriesSettingTab(this.app, this))
     this.registerEditorExtension(sectionColourExtension((name) => this.colourFor(name)))
+    this.registerMarkdownPostProcessor(createReadingProcessor((name) => this.colourFor(name)))
+
+    // Reading view only redraws the blocks that changed, but tagging a heading changes the colour
+    // of every block below it. So when a note's sections change, redraw its reading view fully.
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file, data) => {
+        const signature = sectionSignature(data)
+        if (this.signatures.get(file.path) === signature) return
+        this.signatures.set(file.path, signature)
+        this.rerenderReadingViews(file.path)
+      })
+    )
 
     this.addCommand({
       id: "tag-section",
@@ -113,12 +129,21 @@ export default class SectionCategoriesPlugin extends Plugin {
     }
   }
 
-  // Tells every open editor to redraw its colours
-  refreshEditors(): void {
+  // Redraws the colours in every open note, in both the editor and reading view
+  refreshAll(): void {
     this.app.workspace.iterateAllLeaves((leaf) => {
       if (!(leaf.view instanceof MarkdownView)) return
       const view = (leaf.view.editor as unknown as { cm?: EditorView }).cm
       view?.dispatch({ effects: refreshEffect.of(null) })
+      leaf.view.previewMode.rerender(true)
+    })
+  }
+
+  rerenderReadingViews(path: string): void {
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView && leaf.view.file?.path === path) {
+        leaf.view.previewMode.rerender(true)
+      }
     })
   }
 
@@ -129,6 +154,6 @@ export default class SectionCategoriesPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings)
-    this.refreshEditors()
+    this.refreshAll()
   }
 }

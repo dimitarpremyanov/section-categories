@@ -38,8 +38,12 @@ export function findSections(lines: string[]): Section[] {
   // Sections that have started but not ended yet, outermost first
   const open: Section[] = []
   let inCodeBlock = false
+  const propertiesEnd = findPropertiesEnd(lines)
 
   lines.forEach((line, index) => {
+    // The properties block at the top of a note can contain YAML comments starting with #
+    if (index <= propertiesEnd) return
+
     // Lines starting with # inside code blocks are not headings
     if (FENCE.test(line)) {
       inCodeBlock = !inCodeBlock
@@ -71,6 +75,20 @@ export function findSections(lines: string[]): Section[] {
   })
 
   return sections
+}
+
+// Returns the line where the properties block closes, or -1 if the note has none
+function findPropertiesEnd(lines: string[]): number {
+  if (lines.length === 0 || lines[0].trim() !== "---") return -1
+  return lines.findIndex((line, index) => index > 0 && (line.trim() === "---" || line.trim() === "..."))
+}
+
+// A short summary of a note's sections and their categories.
+// If it changes, the coloured parts of the note may have moved.
+export function sectionSignature(text: string): string {
+  return findSections(text.split(/\r?\n/))
+    .map((section) => `${section.level}:${section.categories.join(",")}`)
+    .join("|")
 }
 
 // Returns the innermost section containing the line, or null if the line is above the first heading

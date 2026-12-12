@@ -15,6 +15,17 @@
   font-size: var(--font-smaller);
 }
 
+/* Reading view */
+.sc-reading-section {
+  background-color: color-mix(in srgb, var(--sc-colour) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--sc-colour);
+  padding-left: 12px;
+}
+
+.sc-reading-heading {
+  background-color: color-mix(in srgb, var(--sc-colour) 22%, transparent);
+}
+
 /* Category picker */
 .sc-suggestion {
   display: flex;
