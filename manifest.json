@@ -1,0 +1,10 @@
+{
+  "id": "section-categories",
+  "name": "Section Categories",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Colour-code sections of your notes by category and see every section of a category across your vault.",
+  "author": "Dimitar Premyanov",
+  "authorUrl": "https://github.com/dimitarpremyanov",
+  "isDesktopOnly": false
+}

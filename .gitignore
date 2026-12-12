@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Build output (attached to GitHub releases instead)
+main.js
+*.map
+
+# Obsidian saves plugin settings here
+data.json
+
+# System files
+.DS_Store
+Thumbs.db

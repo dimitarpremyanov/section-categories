@@ -1,0 +1,17 @@
+{
+  "name": "section-categories",
+  "version": "0.1.0",
+  "description": "Colour-code sections of your notes by category and see every section of a category across your vault.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production"
+  },
+  "author": "Dimitar Premyanov",
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "obsidian": "latest",
+    "typescript": "^5.8.0"
+  }
+}

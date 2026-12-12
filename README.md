@@ -1,0 +1,34 @@
+# Section Categories
+
+An Obsidian plugin for colour-coding sections of your notes by category.
+
+Folder colour plugins colour notes by where they live. Section Categories colours them by what they are about, at the level of individual sections. Tag the section under a heading as "Criminal" or "To revise" and it gets that category's colour, wherever the note lives. Then see every section in a category across your whole vault in one panel.
+
+## Status
+
+Early development. Not yet in the community plugin list.
+
+## Planned features
+
+- [x] Define named categories with colours in settings
+- [ ] Tag the section under the cursor with a category using a hotkey or the right-click menu
+- [ ] Coloured bands on tagged sections in the editor and reading view
+- [ ] A side panel listing every section in a category across the vault
+- [ ] Category dots next to notes in the file explorer
+
+## Development
+
+Requires Node.js and npm.
+
+```
+npm install
+npm run dev
+```
+
+`npm run dev` rebuilds on every save and copies the plugin into a test vault at `../test-vault`, if that folder exists. Enable the plugin in that vault under Settings, Community plugins.
+
+`npm run build` type-checks the code and makes a minified production build.
+
+## Licence
+
+MIT
