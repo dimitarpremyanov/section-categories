@@ -1,0 +1,95 @@
+// Finds the sections of a note and the category marker under each heading.
+// A section starts at a heading and runs until the next heading of the same or higher level.
+
+export interface Section {
+  // Line numbers start at 0
+  headingLine: number
+  endLine: number
+  level: number
+  markerLine: number | null
+  categories: string[]
+}
+
+const HEADING = /^(#{1,6})\s+\S/
+const FENCE = /^\s*(```|~~~)/
+const MARKER = /^\s*%%\s*category:\s*(.*?)\s*%%\s*$/i
+
+// Reads a line like "%% category: Criminal, To revise %%" and returns the names,
+// or null if the line is not a marker
+export function parseMarker(line: string): string[] | null {
+  const match = MARKER.exec(line)
+  if (!match) return null
+  return match[1]
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0)
+}
+
+export function formatMarker(categories: string[]): string {
+  return `%% category: ${categories.join(", ")} %%`
+}
+
+export function sameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+export function findSections(lines: string[]): Section[] {
+  const sections: Section[] = []
+  // Sections that have started but not ended yet, outermost first
+  const open: Section[] = []
+  let inCodeBlock = false
+
+  lines.forEach((line, index) => {
+    // Lines starting with # inside code blocks are not headings
+    if (FENCE.test(line)) {
+      inCodeBlock = !inCodeBlock
+      return
+    }
+    if (inCodeBlock) return
+
+    const match = HEADING.exec(line)
+    if (!match) return
+    const level = match[1].length
+
+    // A new heading closes every open section at the same or a deeper level
+    while (open.length > 0 && open[open.length - 1].level >= level) {
+      const closed = open.pop()
+      if (closed) closed.endLine = index - 1
+    }
+
+    const nextLine = index + 1 < lines.length ? lines[index + 1] : ""
+    const categories = parseMarker(nextLine)
+    const section: Section = {
+      headingLine: index,
+      endLine: lines.length - 1,
+      level,
+      markerLine: categories ? index + 1 : null,
+      categories: categories ?? [],
+    }
+    sections.push(section)
+    open.push(section)
+  })
+
+  return sections
+}
+
+// Returns the innermost section containing the line, or null if the line is above the first heading
+export function sectionAtLine(sections: Section[], line: number): Section | null {
+  let found: Section | null = null
+  for (const section of sections) {
+    // Sections are in order, so a later match is always a deeper one
+    if (section.headingLine <= line && line <= section.endLine) found = section
+  }
+  return found
+}
+
+// For every line, the category that colours it, or null.
+// Nested sections without their own category keep their parent's colour.
+export function categoryForEachLine(sections: Section[], lineCount: number): (string | null)[] {
+  const result: (string | null)[] = new Array(lineCount).fill(null)
+  for (const section of sections) {
+    if (section.categories.length === 0) continue
+    result.fill(section.categories[0], section.headingLine, section.endLine + 1)
+  }
+  return result
+}

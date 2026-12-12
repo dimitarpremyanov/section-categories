@@ -11,8 +11,9 @@ Early development. Not yet in the community plugin list.
 ## Planned features
 
 - [x] Define named categories with colours in settings
-- [ ] Tag the section under the cursor with a category using a hotkey or the right-click menu
-- [ ] Coloured bands on tagged sections in the editor and reading view
+- [x] Tag the section under the cursor with a category using a hotkey or the right-click menu
+- [x] Coloured bands on tagged sections in the editor
+- [ ] Coloured bands in reading view
 - [ ] A side panel listing every section in a category across the vault
 - [ ] Category dots next to notes in the file explorer
 

@@ -1,1 +1,36 @@
-/* Styles for Section Categories. Section colour bands will go here. */
+/* Coloured band on every line of a tagged section */
+.sc-section {
+  background-color: color-mix(in srgb, var(--sc-colour) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--sc-colour);
+}
+
+/* Slightly stronger colour on the heading line */
+.sc-section-heading {
+  background-color: color-mix(in srgb, var(--sc-colour) 22%, transparent);
+}
+
+/* Makes the category marker line quieter */
+.sc-marker {
+  opacity: 0.55;
+  font-size: var(--font-smaller);
+}
+
+/* Category picker */
+.sc-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--sc-colour);
+}
+
+.sc-ticked {
+  margin-left: auto;
+  color: var(--text-muted);
+}
