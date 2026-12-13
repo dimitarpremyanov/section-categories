@@ -1,6 +1,7 @@
 import { Editor, MarkdownView, Notice, Plugin } from "obsidian"
 import type { EditorView } from "@codemirror/view"
 import { refreshEffect, sectionColourExtension } from "./editor"
+import { ExplorerDots } from "./explorer"
 import { CategoryIndex } from "./index"
 import { CategoryPanelView, PANEL_VIEW } from "./panel"
 import { CategoryPickerModal } from "./picker"
@@ -19,6 +20,7 @@ import { Category, DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategor
 export default class SectionCategoriesPlugin extends Plugin {
   settings: SectionCategoriesSettings = structuredClone(DEFAULT_SETTINGS)
   index = new CategoryIndex()
+  private explorerDots: ExplorerDots | null = null
 
   // The last known section summary of each note, used to spot when reading view needs redrawing
   private signatures = new Map<string, string>()
@@ -53,6 +55,12 @@ export default class SectionCategoriesPlugin extends Plugin {
         void this.openPanel()
       },
     })
+
+    // The dots in the file explorer. A layout change can mean the file explorer was just opened.
+    const explorerDots = new ExplorerDots(this.app, this.index, () => this.settings.categories)
+    this.explorerDots = explorerDots
+    this.register(() => explorerDots.destroy())
+    this.registerEvent(this.app.workspace.on("layout-change", () => explorerDots.scheduleRefresh()))
 
     // Keeps the index in step with notes being deleted or renamed
     this.registerEvent(this.app.vault.on("delete", (file) => this.index.remove(file.path)))
@@ -216,8 +224,10 @@ export default class SectionCategoriesPlugin extends Plugin {
     await workspace.revealLeaf(leaf)
   }
 
-  // Redraws the colours in every open note, in both the editor and reading view, and the panel
+  // Redraws the colours in every open note, in both the editor and reading view, the panel
+  // and the file explorer
   refreshAll(): void {
+    this.explorerDots?.refresh()
     for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
       if (leaf.view instanceof CategoryPanelView) leaf.view.render()
     }

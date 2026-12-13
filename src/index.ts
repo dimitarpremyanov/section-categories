@@ -70,6 +70,11 @@ export class CategoryIndex {
     return groups
   }
 
+  // Every category used in a note. The same name can appear more than once.
+  categoriesIn(path: string): string[] {
+    return (this.byFile.get(path) ?? []).flatMap((section) => section.categories)
+  }
+
   count(category: string): number {
     let total = 0
     for (const sections of this.byFile.values()) {

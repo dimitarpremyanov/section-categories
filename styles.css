@@ -80,6 +80,24 @@
   font-size: var(--font-ui-small);
 }
 
+/* File explorer dots, on the right of the note's row */
+.sc-explorer-dots {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex-shrink: 0;
+  gap: 3px;
+  margin-inline-start: auto;
+  padding-inline-start: 6px;
+}
+
+.sc-explorer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--sc-colour);
+}
+
 /* Category name pop up */
 .sc-name-error {
   color: var(--text-error);

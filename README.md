@@ -15,7 +15,7 @@ Early development. Not yet in the community plugin list.
 - [x] Coloured bands on tagged sections in the editor
 - [x] Coloured bands in reading view
 - [x] A side panel listing every section in a category across the vault
-- [ ] Category dots next to notes in the file explorer
+- [x] Category dots next to notes in the file explorer
 
 ## Development
 
