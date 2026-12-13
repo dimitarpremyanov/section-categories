@@ -1,13 +1,26 @@
 import { Editor, MarkdownView, Notice, Plugin } from "obsidian"
 import type { EditorView } from "@codemirror/view"
 import { refreshEffect, sectionColourExtension } from "./editor"
+import { ExplorerDots } from "./explorer"
+import { CategoryIndex } from "./index"
+import { CategoryPanelView, PANEL_VIEW } from "./panel"
 import { CategoryPickerModal } from "./picker"
 import { createReadingProcessor } from "./reading"
-import { Section, findSections, formatMarker, sameName, sectionAtLine, sectionSignature } from "./sections"
-import { DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
+import {
+  Section,
+  findSections,
+  formatMarker,
+  renameCategoryInText,
+  sameName,
+  sectionAtLine,
+  sectionSignature,
+} from "./sections"
+import { Category, DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
 
 export default class SectionCategoriesPlugin extends Plugin {
   settings: SectionCategoriesSettings = structuredClone(DEFAULT_SETTINGS)
+  index = new CategoryIndex()
+  private explorerDots: ExplorerDots | null = null
 
   // The last known section summary of each note, used to spot when reading view needs redrawing
   private signatures = new Map<string, string>()
@@ -22,12 +35,41 @@ export default class SectionCategoriesPlugin extends Plugin {
     // of every block below it. So when a note's sections change, redraw its reading view fully.
     this.registerEvent(
       this.app.metadataCache.on("changed", (file, data) => {
+        this.index.update(file.path, data)
         const signature = sectionSignature(data)
         if (this.signatures.get(file.path) === signature) return
         this.signatures.set(file.path, signature)
         this.rerenderReadingViews(file.path)
       })
     )
+
+    // The category panel
+    this.registerView(PANEL_VIEW, (leaf) => new CategoryPanelView(leaf, this))
+    this.addRibbonIcon("palette", "Open category panel", () => {
+      void this.openPanel()
+    })
+    this.addCommand({
+      id: "open-panel",
+      name: "Open category panel",
+      callback: () => {
+        void this.openPanel()
+      },
+    })
+
+    // The dots in the file explorer. A layout change can mean the file explorer was just opened.
+    const explorerDots = new ExplorerDots(this.app, this.index, () => this.settings.categories)
+    this.explorerDots = explorerDots
+    this.register(() => explorerDots.destroy())
+    this.registerEvent(this.app.workspace.on("layout-change", () => explorerDots.scheduleRefresh()))
+
+    // Keeps the index in step with notes being deleted or renamed
+    this.registerEvent(this.app.vault.on("delete", (file) => this.index.remove(file.path)))
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.index.rename(oldPath, file.path)))
+
+    // Reads every note once Obsidian has finished starting up, so start up is not slowed down
+    this.app.workspace.onLayoutReady(() => {
+      void this.index.build(this.app)
+    })
 
     this.addCommand({
       id: "tag-section",
@@ -129,8 +171,66 @@ export default class SectionCategoriesPlugin extends Plugin {
     }
   }
 
-  // Redraws the colours in every open note, in both the editor and reading view
+  // Renames a category in the settings and in every note that uses it
+  async renameCategory(category: Category, newName: string): Promise<void> {
+    const oldName = category.name
+    if (oldName === newName) return
+
+    // Saves open notes first, so edits from the last couple of seconds are included
+    const saves: Promise<void>[] = []
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView && leaf.view.file) saves.push(leaf.view.save())
+    })
+    await Promise.allSettled(saves)
+
+    let updated = 0
+    const failed: string[] = []
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      try {
+        // Checks first, so notes without the category are never written to
+        const text = await this.app.vault.cachedRead(file)
+        if (renameCategoryInText(text, oldName, newName) === text) continue
+        await this.app.vault.process(file, (current) => renameCategoryInText(current, oldName, newName))
+        updated++
+      } catch (error) {
+        console.error(`Section Categories: could not update ${file.path}`, error)
+        failed.push(file.path)
+      }
+    }
+
+    category.name = newName
+    for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
+      if (leaf.view instanceof CategoryPanelView) leaf.view.categoryRenamed(oldName, newName)
+    }
+    await this.saveSettings()
+
+    new Notice(`Renamed ${oldName} to ${newName} and updated ${updated} ${updated === 1 ? "note" : "notes"}`)
+    if (failed.length > 0) {
+      // Stays on screen until clicked, as these notes still use the old name
+      new Notice(`These notes could not be updated and still use ${oldName}:\n${failed.join("\n")}`, 0)
+    }
+  }
+
+  // Opens the panel in the right sidebar, or shows it if it is already open
+  async openPanel(): Promise<void> {
+    const { workspace } = this.app
+    let leaf = workspace.getLeavesOfType(PANEL_VIEW)[0]
+    if (!leaf) {
+      const rightLeaf = workspace.getRightLeaf(false)
+      if (!rightLeaf) return
+      await rightLeaf.setViewState({ type: PANEL_VIEW, active: true })
+      leaf = rightLeaf
+    }
+    await workspace.revealLeaf(leaf)
+  }
+
+  // Redraws the colours in every open note, in both the editor and reading view, the panel
+  // and the file explorer
   refreshAll(): void {
+    this.explorerDots?.refresh()
+    for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
+      if (leaf.view instanceof CategoryPanelView) leaf.view.render()
+    }
     this.app.workspace.iterateAllLeaves((leaf) => {
       if (!(leaf.view instanceof MarkdownView)) return
       const view = (leaf.view.editor as unknown as { cm?: EditorView }).cm
