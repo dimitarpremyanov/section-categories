@@ -14,7 +14,7 @@ Early development. Not yet in the community plugin list.
 - [x] Tag the section under the cursor with a category using a hotkey or the right-click menu
 - [x] Coloured bands on tagged sections in the editor
 - [x] Coloured bands in reading view
-- [ ] A side panel listing every section in a category across the vault
+- [x] A side panel listing every section in a category across the vault
 - [ ] Category dots next to notes in the file explorer
 
 ## Development
