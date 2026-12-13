@@ -33,6 +33,32 @@ export function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
 
+// Returns the problem with a category name, or null if it can be used.
+// Commas separate names in a marker and %% ends it, so neither can be part of a name.
+export function categoryNameProblem(name: string, otherNames: string[]): string | null {
+  if (name.trim().length === 0) return "Enter a name"
+  if (name.includes(",")) return "Names cannot contain commas"
+  if (name.includes("%%")) return "Names cannot contain %%"
+  if (otherNames.some((other) => sameName(other, name))) return "There is already a category with this name"
+  return null
+}
+
+// Swaps a category's name in every marker in a note, leaving the rest of the text untouched
+export function renameCategoryInText(text: string, oldName: string, newName: string): string {
+  // Splitting on \n alone keeps any \r on the end of its line, so line endings are preserved
+  const lines = text.split("\n")
+  for (const section of findSections(lines)) {
+    if (section.markerLine === null || !section.categories.some((name) => sameName(name, oldName))) continue
+    const renamed = section.categories
+      .map((name) => (sameName(name, oldName) ? newName : name))
+      // The section may already have the new name
+      .filter((name, index, all) => all.findIndex((other) => sameName(other, name)) === index)
+    const lineEnd = lines[section.markerLine].endsWith("\r") ? "\r" : ""
+    lines[section.markerLine] = formatMarker(renamed) + lineEnd
+  }
+  return lines.join("\n")
+}
+
 export function findSections(lines: string[]): Section[] {
   const sections: Section[] = []
   // Sections that have started but not ended yet, outermost first

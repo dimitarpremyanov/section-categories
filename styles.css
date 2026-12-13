@@ -80,6 +80,12 @@
   font-size: var(--font-ui-small);
 }
 
+/* Category name pop up */
+.sc-name-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
 /* Category picker */
 .sc-suggestion {
   display: flex;

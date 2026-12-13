@@ -5,8 +5,16 @@ import { CategoryIndex } from "./index"
 import { CategoryPanelView, PANEL_VIEW } from "./panel"
 import { CategoryPickerModal } from "./picker"
 import { createReadingProcessor } from "./reading"
-import { Section, findSections, formatMarker, sameName, sectionAtLine, sectionSignature } from "./sections"
-import { DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
+import {
+  Section,
+  findSections,
+  formatMarker,
+  renameCategoryInText,
+  sameName,
+  sectionAtLine,
+  sectionSignature,
+} from "./sections"
+import { Category, DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
 
 export default class SectionCategoriesPlugin extends Plugin {
   settings: SectionCategoriesSettings = structuredClone(DEFAULT_SETTINGS)
@@ -152,6 +160,46 @@ export default class SectionCategoriesPlugin extends Plugin {
     } else {
       // Removes the line break after the heading as well as the marker
       editor.replaceRange("", headingEnd, markerEnd)
+    }
+  }
+
+  // Renames a category in the settings and in every note that uses it
+  async renameCategory(category: Category, newName: string): Promise<void> {
+    const oldName = category.name
+    if (oldName === newName) return
+
+    // Saves open notes first, so edits from the last couple of seconds are included
+    const saves: Promise<void>[] = []
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView && leaf.view.file) saves.push(leaf.view.save())
+    })
+    await Promise.allSettled(saves)
+
+    let updated = 0
+    const failed: string[] = []
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      try {
+        // Checks first, so notes without the category are never written to
+        const text = await this.app.vault.cachedRead(file)
+        if (renameCategoryInText(text, oldName, newName) === text) continue
+        await this.app.vault.process(file, (current) => renameCategoryInText(current, oldName, newName))
+        updated++
+      } catch (error) {
+        console.error(`Section Categories: could not update ${file.path}`, error)
+        failed.push(file.path)
+      }
+    }
+
+    category.name = newName
+    for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
+      if (leaf.view instanceof CategoryPanelView) leaf.view.categoryRenamed(oldName, newName)
+    }
+    await this.saveSettings()
+
+    new Notice(`Renamed ${oldName} to ${newName} and updated ${updated} ${updated === 1 ? "note" : "notes"}`)
+    if (failed.length > 0) {
+      // Stays on screen until clicked, as these notes still use the old name
+      new Notice(`These notes could not be updated and still use ${oldName}:\n${failed.join("\n")}`, 0)
     }
   }
 

@@ -1,5 +1,7 @@
 import { App, PluginSettingTab, Setting } from "obsidian"
 import type SectionCategoriesPlugin from "./main"
+import { CategoryNameModal } from "./name-modal"
+import { categoryNameProblem } from "./sections"
 
 export interface Category {
   name: string
@@ -32,20 +34,13 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Categories")
-      .setDesc(
-        "Sections tagged with a category get its colour. Renaming a category does not update notes that already use the old name."
-      )
+      .setDesc("Sections tagged with a category get its colour. Renaming a category also updates the notes that use it.")
       .setHeading()
 
     this.plugin.settings.categories.forEach((category, index) => {
       new Setting(containerEl)
-        .setName(`Category ${index + 1}`)
-        .addText((text) =>
-          text.setValue(category.name).onChange(async (value) => {
-            category.name = value
-            await this.plugin.saveSettings()
-          })
-        )
+        .setName(category.name)
+        .addButton((button) => button.setButtonText("Rename").onClick(() => this.openRename(category)))
         .addColorPicker((picker) =>
           picker.setValue(category.colour).onChange(async (value) => {
             category.colour = value
@@ -68,11 +63,45 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
       button
         .setButtonText("Add category")
         .setCta()
-        .onClick(async () => {
-          this.plugin.settings.categories.push({ name: "New category", colour: "#888888" })
-          await this.plugin.saveSettings()
-          this.display()
-        })
+        .onClick(() => this.openAdd())
+    )
+  }
+
+  private openAdd(): void {
+    new CategoryNameModal(this.app, {
+      title: "Add category",
+      description: "You can change the colour afterwards.",
+      buttonText: "Add",
+      initial: "",
+      validate: (name) => this.nameProblem(name),
+      onSubmit: async (name) => {
+        this.plugin.settings.categories.push({ name, colour: "#888888" })
+        await this.plugin.saveSettings()
+        this.display()
+      },
+    }).open()
+  }
+
+  private openRename(category: Category): void {
+    new CategoryNameModal(this.app, {
+      title: `Rename ${category.name}`,
+      description: "Every note that uses this category will be updated.",
+      buttonText: "Rename",
+      initial: category.name,
+      validate: (name) => this.nameProblem(name, category),
+      onSubmit: async (name) => {
+        await this.plugin.renameCategory(category, name)
+        this.display()
+      },
+    }).open()
+  }
+
+  // Ignores the category being renamed, so its capital letters can be changed
+  private nameProblem(name: string, renaming?: Category): string | null {
+    const others = this.plugin.settings.categories.filter((category) => category !== renaming)
+    return categoryNameProblem(
+      name,
+      others.map((category) => category.name)
     )
   }
 }

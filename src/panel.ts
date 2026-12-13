@@ -51,6 +51,13 @@ export class CategoryPanelView extends ItemView {
     this.render()
   }
 
+  // Keeps the same category chosen when it is renamed
+  categoryRenamed(oldName: string, newName: string): void {
+    if (this.selected === null || !sameName(this.selected, oldName)) return
+    this.selected = newName
+    this.app.workspace.requestSaveLayout()
+  }
+
   render(): void {
     const container = this.contentEl
     container.empty()
