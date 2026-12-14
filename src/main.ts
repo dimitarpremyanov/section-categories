@@ -1,4 +1,4 @@
-import { Editor, MarkdownView, Notice, Plugin } from "obsidian"
+import { Editor, MarkdownView, Notice, Plugin, TFile } from "obsidian"
 import type { EditorView } from "@codemirror/view"
 import type { TagAction } from "./delete-modal"
 import { refreshEffect, sectionColourExtension } from "./editor"
@@ -21,6 +21,7 @@ import {
   sameName,
   sectionAtLine,
   sectionSignature,
+  setCategoriesInText,
 } from "./sections"
 import { Category, DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
 
@@ -204,6 +205,11 @@ export default class SectionCategoriesPlugin extends Plugin {
       new Notice("Put your cursor in a section under a heading first")
       return
     }
+    this.chooseFromList(section.categories, mode, (updated) => this.writeCategories(editor, section, updated))
+  }
+
+  // Shows the list of categories, then passes on what the section's categories should become
+  chooseFromList(current: string[], mode: "replace" | "add", onChoose: (updated: string[]) => void): void {
     if (this.settings.categories.length === 0) {
       new Notice("Add a category in the Section Categories settings first")
       return
@@ -213,9 +219,68 @@ export default class SectionCategoriesPlugin extends Plugin {
         ? "Choose a category. Choosing the ticked one removes it."
         : "Choose a category to add. Choosing a ticked one removes it."
 
-    new CategoryPickerModal(this.app, this.settings.categories, section.categories, placeholder, (category) => {
-      this.writeCategories(editor, section, chooseCategory(section.categories, category.name, mode))
+    new CategoryPickerModal(this.app, this.settings.categories, current, placeholder, (category) => {
+      onChoose(chooseCategory(current, category.name, mode))
     }).open()
+  }
+
+  // Changes the categories of a section listed in the panel, whose note may not be open.
+  // The message shown afterwards has an undo button, as Ctrl+Z only works in an open note.
+  async retagSection(section: TaggedSection, categories: string[]): Promise<void> {
+    const changed = await this.writeToNote(section, categories)
+    if (!changed) return
+
+    const message = document.createDocumentFragment()
+    const tags = categories.length > 0 ? `is now tagged ${categories.join(", ")}` : "no longer has any categories"
+    const text = document.createElement("span")
+    text.textContent = `${section.heading} ${tags}. `
+    const undo = document.createElement("button")
+    undo.textContent = "Undo"
+    message.append(text, undo)
+    const notice = new Notice(message, 8000)
+    undo.addEventListener("click", () => {
+      notice.hide()
+      void this.writeToNote(changed, section.categories)
+    })
+  }
+
+  // Returns the section as it is afterwards, or null if it could not be changed
+  private async writeToNote(section: TaggedSection, categories: string[]): Promise<TaggedSection | null> {
+    const { vault } = this.app
+    const file = vault.getAbstractFileByPath(section.path)
+    let line: number | null = null
+    try {
+      if (file instanceof TFile) {
+        await this.saveOpenNotes()
+        // Checks first, so a note is not written to when its section cannot be found
+        if (setCategoriesInText(await vault.read(file), section, categories)) {
+          const text = await vault.process(file, (current) => {
+            const result = setCategoriesInText(current, section, categories)
+            line = result ? result.line : null
+            return result ? result.text : current
+          })
+          // Updates the panel without waiting for Obsidian to notice the change
+          this.index.update(file.path, text)
+        }
+      }
+    } catch (error) {
+      console.error(`Section Categories: could not update ${section.path}`, error)
+      line = null
+    }
+    if (line === null) {
+      new Notice(`${section.heading} could not be changed. Its note may have just been edited, so try again in a moment.`)
+      return null
+    }
+    return { ...section, line, categories }
+  }
+
+  // Saves open notes, so edits from the last couple of seconds are included in changes
+  private async saveOpenNotes(): Promise<void> {
+    const saves: Promise<void>[] = []
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView && leaf.view.file) saves.push(leaf.view.save())
+    })
+    await Promise.allSettled(saves)
   }
 
   // Writes, updates or removes the marker line under the section's heading
@@ -309,13 +374,7 @@ export default class SectionCategoriesPlugin extends Plugin {
     oldName: string,
     newName: string | null
   ): Promise<{ updated: number; failed: string[] }> {
-    // Saves open notes first, so edits from the last couple of seconds are included
-    const saves: Promise<void>[] = []
-    this.app.workspace.iterateAllLeaves((leaf) => {
-      if (leaf.view instanceof MarkdownView && leaf.view.file) saves.push(leaf.view.save())
-    })
-    await Promise.allSettled(saves)
-
+    await this.saveOpenNotes()
     let updated = 0
     const failed: string[] = []
     for (const file of this.app.vault.getMarkdownFiles()) {

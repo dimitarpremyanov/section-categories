@@ -18,6 +18,7 @@ Early development. Not yet in the community plugin list.
 - [x] Labels beside each heading showing all of its categories
 - [x] Coloured bands in reading view
 - [x] A side panel listing every section in a category across the vault
+- [x] Change a section's categories by right-clicking it in the panel
 - [x] Text previews in the panel, which can be turned off in settings
 - [x] Search in the panel, and filters for sections with several categories
 - [x] A list of tags that match no category, to catch typos and leftovers

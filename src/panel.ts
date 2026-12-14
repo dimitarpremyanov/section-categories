@@ -1,6 +1,16 @@
 // The sidebar panel that lists every section with the chosen category across the vault
 
-import { ItemView, Keymap, Notice, SearchComponent, TFile, ViewStateResult, WorkspaceLeaf, debounce } from "obsidian"
+import {
+  ItemView,
+  Keymap,
+  Menu,
+  Notice,
+  SearchComponent,
+  TFile,
+  ViewStateResult,
+  WorkspaceLeaf,
+  debounce,
+} from "obsidian"
 import { countSections, matchingSearch, withAllCategories } from "./filter"
 import type { TaggedSection } from "./index"
 import type SectionCategoriesPlugin from "./main"
@@ -317,7 +327,45 @@ export class CategoryPanelView extends ItemView {
           // Ctrl clicking opens it in a new tab
           void this.plugin.jumper.open(section, name, Keymap.isModEvent(event))
         })
+        item.addEventListener("contextmenu", (event) => {
+          event.preventDefault()
+          this.openMenu(section, name, event)
+        })
       }
     }
+  }
+
+  // The right click menu for a section. The name is the category or unmatched tag it is listed under.
+  private openMenu(section: TaggedSection, name: string, event: MouseEvent): void {
+    const retag = (updated: string[]): void => {
+      void this.plugin.retagSection(section, updated)
+    }
+    new Menu()
+      .addItem((item) =>
+        item
+          .setTitle(`Remove ${name}`)
+          .setIcon("x")
+          .onClick(() => retag(section.categories.filter((category) => !sameName(category, name))))
+      )
+      .addItem((item) =>
+        item
+          .setTitle("Change category...")
+          .setIcon("palette")
+          .onClick(() => this.plugin.chooseFromList(section.categories, "replace", retag))
+      )
+      .addItem((item) =>
+        item
+          .setTitle("Add extra category...")
+          .setIcon("plus")
+          .onClick(() => this.plugin.chooseFromList(section.categories, "add", retag))
+      )
+      .addSeparator()
+      .addItem((item) =>
+        item
+          .setTitle("Open in new tab")
+          .setIcon("file-plus")
+          .onClick(() => void this.plugin.jumper.open(section, name, "tab"))
+      )
+      .showAtMouseEvent(event)
   }
 }

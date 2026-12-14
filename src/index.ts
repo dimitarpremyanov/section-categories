@@ -3,7 +3,7 @@
 
 import { App } from "obsidian"
 import { previewText } from "./preview"
-import { findSections, sameName } from "./sections"
+import { findSections, headingText, sameName } from "./sections"
 
 export interface TaggedSection {
   path: string
@@ -14,9 +14,6 @@ export interface TaggedSection {
   // The start of the section's text, or empty if it has none
   preview: string
 }
-
-// The # marks at the start of a heading, and any closing # marks at the end
-const HEADING_MARKS = /^#{1,6}\s+|\s+#+\s*$/g
 
 export class CategoryIndex {
   private byFile = new Map<string, TaggedSection[]>()
@@ -112,7 +109,7 @@ export class CategoryIndex {
       const nextHeading = position + 1 < all.length ? all[position + 1].headingLine : lines.length
       return {
         path,
-        heading: lines[section.headingLine].replace(HEADING_MARKS, "").trim(),
+        heading: headingText(lines[section.headingLine]),
         line: section.headingLine,
         level: section.level,
         categories: section.categories,

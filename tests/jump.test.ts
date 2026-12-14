@@ -179,6 +179,20 @@ describe("jumping between sections", () => {
     expect(notices.at(-1)).toBe("Tort: 1 of 1")
   })
 
+  it("carries on after the category is removed from the section just visited", async () => {
+    const { plugin, setNote, next } = await openTab("b.md", 1)
+    setNote("d.md", "# Five\n%% category: To revise %%")
+    plugin.jumper.choose("To revise")
+    expect(await next()).toBe("c.md:0")
+    setNote("c.md", "# Three\n%% category: Criminal %%\n# Four\n%% category: Criminal %%")
+    expect(await next()).toBe("d.md:0")
+    setNote("d.md", "# Five")
+    expect(await next()).toBe("a.md:1")
+    setNote("a.md", "intro\n# One\n%% category: Criminal %%")
+    await next()
+    expect(notices.at(-1)).toBe("No sections are tagged To revise")
+  })
+
   it("carries on with the last category from an untagged section", async () => {
     const { view, next, moveTo } = await openTab("c.md", 2)
     await next()

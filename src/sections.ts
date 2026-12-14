@@ -74,26 +74,71 @@ export function replaceCategoryInText(text: string, oldName: string, newName: st
   // Splitting on \n alone keeps any \r on the end of its line, so line endings are preserved
   const lines = text.split("\n")
   // Works from the bottom up, so removing a line does not move the markers still to be changed
-  for (const { markerLine, categories } of findSections(lines).reverse()) {
-    if (markerLine === null || !categories.some((name) => sameName(name, oldName))) continue
-    const updated = categories
+  for (const section of findSections(lines).reverse()) {
+    if (!section.categories.some((name) => sameName(name, oldName))) continue
+    const updated = section.categories
       .flatMap((name) => {
         if (!sameName(name, oldName)) return [name]
         return newName === null ? [] : [newName]
       })
       // The section may already have the new name
       .filter((name, index, all) => all.findIndex((other) => sameName(other, name)) === index)
-
-    if (updated.length > 0) {
-      const lineEnd = lines[markerLine].endsWith("\r") ? "\r" : ""
-      lines[markerLine] = formatMarker(updated) + lineEnd
-      continue
-    }
-    // If the marker was the last line, the heading above becomes the last line and needs no \r
-    if (markerLine === lines.length - 1) lines[markerLine - 1] = lines[markerLine - 1].replace(/\r$/, "")
-    lines.splice(markerLine, 1)
+    writeMarker(lines, section, updated)
   }
   return lines.join("\n")
+}
+
+export interface SectionTarget {
+  heading: string
+  line: number
+  level: number
+  categories: string[]
+}
+
+// Sets the categories of one section, which may have moved since it was last seen.
+// Returns null if the section has changed or there is no way to tell which one it is.
+export function setCategoriesInText(
+  text: string,
+  target: SectionTarget,
+  categories: string[]
+): { text: string; line: number } | null {
+  const lines = text.split("\n")
+  const matches = findSections(lines).filter(
+    (section) =>
+      section.level === target.level &&
+      headingText(lines[section.headingLine]) === target.heading &&
+      section.categories.join() === target.categories.join()
+  )
+  const section =
+    matches.find((item) => item.headingLine === target.line) ?? (matches.length === 1 ? matches[0] : undefined)
+  if (!section) return null
+  writeMarker(lines, section, categories)
+  return { text: lines.join("\n"), line: section.headingLine }
+}
+
+// Adds, changes or removes a section's marker. The lines may still have \r on the end.
+function writeMarker(lines: string[], { headingLine, markerLine }: Section, categories: string[]): void {
+  if (markerLine === null) {
+    if (categories.length === 0) return
+    const isLast = headingLine === lines.length - 1
+    // The last line has no line ending to copy, so it follows the rest of the note
+    const lineEnd = (isLast ? lines[0] : lines[headingLine]).endsWith("\r") ? "\r" : ""
+    if (isLast) lines[headingLine] += lineEnd
+    lines.splice(headingLine + 1, 0, formatMarker(categories) + (isLast ? "" : lineEnd))
+    return
+  }
+  if (categories.length > 0) {
+    lines[markerLine] = formatMarker(categories) + (lines[markerLine].endsWith("\r") ? "\r" : "")
+    return
+  }
+  // If the marker was the last line, the heading above becomes the last line and needs no \r
+  if (markerLine === lines.length - 1) lines[headingLine] = lines[headingLine].replace(/\r$/, "")
+  lines.splice(markerLine, 1)
+}
+
+// A heading without the # marks at the start, or any closing # marks at the end
+export function headingText(line: string): string {
+  return line.replace(/^#{1,6}\s+|\s+#+\s*$/g, "").trim()
 }
 
 export function findSections(lines: string[]): Section[] {

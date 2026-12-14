@@ -7,11 +7,43 @@ import { StateField } from "@codemirror/state"
 export const notices: string[] = []
 export const modals: any[] = []
 
+// The undo buttons in messages, newest last
+export const undoButtons: HTMLButtonElement[] = []
+
 export class Notice {
-  constructor(message: string) {
-    notices.push(message)
+  constructor(message: string | DocumentFragment) {
+    if (typeof message === "string") {
+      notices.push(message)
+      return
+    }
+    notices.push(message.querySelector("span")?.textContent ?? "")
+    undoButtons.push(...Array.from(message.querySelectorAll("button")))
   }
   hide() {}
+}
+
+// The items of each menu opened, by title
+export const menus: Map<string, () => void>[] = []
+
+export class Menu {
+  private items = new Map<string, () => void>()
+  addItem(build: (item: any) => unknown) {
+    let title = ""
+    const item = {
+      setTitle: (text: string) => ((title = text), item),
+      setIcon: () => item,
+      onClick: (handler: () => void) => (this.items.set(title, handler), item),
+    }
+    build(item)
+    return this
+  }
+  addSeparator() {
+    return this
+  }
+  showAtMouseEvent() {
+    menus.push(this.items)
+    return this
+  }
 }
 
 export const editorLivePreviewField = StateField.define<boolean>({ create: () => false, update: (value) => value })

@@ -31,10 +31,12 @@ export async function startPlugin(notes: Record<string, string>, saved: object |
       getMarkdownFiles: () => Object.keys(notes).map((path) => new TFile(path)),
       getAbstractFileByPath: (path: string) => (path in notes ? new TFile(path) : null),
       cachedRead: async (file: TFile) => notes[file.path],
+      read: async (file: TFile) => notes[file.path],
       process: async (file: TFile, change: (text: string) => string) => {
         if (locked.has(file.path)) throw new Error("This note is locked")
         written.push(file.path)
         setNote(file.path, change(notes[file.path]))
+        return notes[file.path]
       },
     },
     workspace: {

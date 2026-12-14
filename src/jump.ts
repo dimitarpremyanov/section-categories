@@ -3,13 +3,15 @@
 import { MarkdownView, Notice, PaneType, TFile } from "obsidian"
 import type { TaggedSection } from "./index"
 import type SectionCategoriesPlugin from "./main"
-import { findSections, sameName } from "./sections"
+import { findSections, sameName, sectionAtLine } from "./sections"
 
 interface Place {
   path: string
   line: number
   // The categories of the section around the cursor
   categories: string[]
+  // Whether this is still the section that was last opened
+  isLastOpened: boolean
 }
 
 // Returns the position in the list to move to, going round to the other end if needed.
@@ -130,16 +132,22 @@ export class SectionJumper {
 
     // The innermost tagged section around the line, which is the one that colours it
     let categories: string[] = []
-    for (const section of findSections(text.split(/\r?\n/))) {
+    const sections = findSections(text.split(/\r?\n/))
+    for (const section of sections) {
       const inside = section.headingLine <= line && line <= section.endLine
       if (inside && section.categories.length > 0) categories = section.categories
     }
-    return { path, line, categories }
+    const isLastOpened =
+      this.lastOpened?.path === path && sectionAtLine(sections, line)?.headingLine === this.lastOpened.line
+    return { path, line, categories, isLastOpened }
   }
 
   private categoryToFollow(place: Place | null): string | null {
     const { category } = this
     if (category !== null && this.justChosen) return category
+    // Keeps going after the category is removed from the section just visited,
+    // such as clearing "To revise" from each section once it is done
+    if (category !== null && place?.isLastOpened) return category
 
     const here = place?.categories ?? []
     if (here.length > 0) {

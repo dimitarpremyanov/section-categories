@@ -1,7 +1,7 @@
 // Adds what Obsidian and a real browser provide but jsdom does not
 
 import { beforeEach } from "vitest"
-import { modals, notices } from "./obsidian"
+import { menus, modals, notices, undoButtons } from "./obsidian"
 
 const proto = HTMLElement.prototype as any
 
@@ -35,5 +35,7 @@ Range.prototype.getBoundingClientRect = () => ({ left: 0, right: 0, top: 0, bott
 beforeEach(() => {
   notices.length = 0
   modals.length = 0
+  menus.length = 0
+  undoButtons.length = 0
   document.body.replaceChildren()
 })
