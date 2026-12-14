@@ -109,6 +109,68 @@ describe("jumping between sections", () => {
     expect(await next()).toBe("c.md:0")
   })
 
+  describe("with filters on in the panel", () => {
+    async function openFiltered(path: string, line: number) {
+      const started = await openTab(path, line)
+      const { app, plugin, leaves, setNote } = started
+      setNote("d.md", "# Five\n%% category: To revise, Criminal %%")
+      const panel = plugin.views.get(PANEL_VIEW)({ app })
+      leaves[PANEL_VIEW] = [{ view: panel }]
+      await panel.setState({ category: "Criminal" }, {})
+      const el: HTMLElement = panel.contentEl
+      const type = (text: string) => {
+        const input = el.querySelector("input")!
+        input.value = text
+        input.dispatchEvent(new Event("input"))
+      }
+      const alsoToRevise = () => button(el.querySelector<HTMLElement>(".sc-panel-also")!, "To revise")!.click()
+      return { ...started, el, type, alsoToRevise }
+    }
+
+    it("goes through only the sections with every category", async () => {
+      const { alsoToRevise, next, previous } = await openFiltered("a.md", 7)
+      // Starts from a Tort section, but the filters were used last
+      alsoToRevise()
+      expect(await next()).toBe("d.md:0")
+      expect(notices.at(-1)).toBe("Criminal (filtered): 2 of 2")
+      expect(await next()).toBe("a.md:1")
+      expect(await previous()).toBe("d.md:0")
+    })
+
+    it("goes through only the sections matching the search", async () => {
+      const { type, next } = await openFiltered("a.md", 1)
+      type("four")
+      expect(await next()).toBe("c.md:2")
+      expect(await next()).toBe("c.md:2")
+      expect(notices.at(-1)).toBe("Criminal (filtered): 1 of 1")
+    })
+
+    it("goes through everything again once the filters are cleared", async () => {
+      const { el, alsoToRevise, next } = await openFiltered("a.md", 1)
+      alsoToRevise()
+      button(el, "Clear")!.click()
+      expect(await next()).toBe("c.md:2")
+      expect(notices.at(-1)).toBe("Criminal: 2 of 3")
+    })
+
+    it("does not filter other categories", async () => {
+      const { alsoToRevise, next, moveTo } = await openFiltered("a.md", 1)
+      alsoToRevise()
+      await next()
+      await next()
+      moveTo(7)
+      await next()
+      expect(notices.at(-1)).toBe("Tort: 1 of 1")
+    })
+
+    it("says so when nothing matches", async () => {
+      const { type, next } = await openFiltered("a.md", 1)
+      type("nothing like this")
+      expect(await next()).toBe("a.md:1")
+      expect(notices.at(-1)).toContain("No Criminal sections match")
+    })
+  })
+
   it("switches category when the cursor moves to a different one", async () => {
     const { next, moveTo } = await openTab("c.md", 2)
     expect(await next()).toBe("a.md:1")

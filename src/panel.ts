@@ -99,6 +99,7 @@ export class CategoryPanelView extends ItemView {
       .setValue(this.search)
       .onChange((value) => {
         this.search = value
+        this.followInJumps()
         this.render()
       })
     const results = container.createDiv()
@@ -165,7 +166,7 @@ export class CategoryPanelView extends ItemView {
       return
     }
 
-    const all = index.sectionsIn(selected.name)
+    const { all, also, tagged, shown, isFiltered } = this.narrowDown(selected)
     if (all.size === 0) {
       results.createDiv({
         cls: "sc-panel-empty",
@@ -175,15 +176,8 @@ export class CategoryPanelView extends ItemView {
     }
 
     searchRow.hidden = false
-    const also = categories.filter((category) => category !== selected && this.alsoTagged.has(category.id))
-    const tagged = withAllCategories(
-      all,
-      also.map((category) => category.name)
-    )
     this.renderAlsoTagged(results, selected, tagged, also)
-
-    const shown = matchingSearch(tagged, this.search)
-    if (also.length > 0 || this.search.trim().length > 0) {
+    if (isFiltered) {
       const summary = results.createDiv({ cls: "sc-panel-summary" })
       const total = countOf(countSections(all), "section")
       summary.createSpan({ text: shown.size === 0 ? "No sections match" : `${countSections(shown)} of ${total}` })
@@ -194,6 +188,33 @@ export class CategoryPanelView extends ItemView {
     const list = results.createDiv({ cls: "sc-panel-list" })
     list.style.setProperty("--sc-colour", selected.colour)
     this.renderSections(list, selected.name, shown)
+  }
+
+  // Applies the filters and search to a category's sections
+  private narrowDown(selected: Category) {
+    const all = this.plugin.index.sectionsIn(selected.name)
+    const also = this.plugin.settings.categories.filter(
+      (category) => category !== selected && this.alsoTagged.has(category.id)
+    )
+    const tagged = withAllCategories(
+      all,
+      also.map((category) => category.name)
+    )
+    const shown = matchingSearch(tagged, this.search)
+    return { all, also, tagged, shown, isFiltered: also.length > 0 || this.search.trim().length > 0 }
+  }
+
+  // The sections listed for a category, or null if the panel is not filtering that category
+  filteredSections(name: string): Map<string, TaggedSection[]> | null {
+    const selected = this.plugin.categoryFor(name)
+    if (!selected || this.showUnmatched || this.selected === null || !sameName(this.selected, name)) return null
+    const { shown, isFiltered } = this.narrowDown(selected)
+    return isFiltered ? shown : null
+  }
+
+  // Makes the next jump use the category being filtered, wherever the cursor is
+  private followInJumps(): void {
+    if (this.selected !== null) this.plugin.jumper.choose(this.selected)
   }
 
   // Buttons for narrowing the list to sections that have other categories too
@@ -221,6 +242,7 @@ export class CategoryPanelView extends ItemView {
       button.addEventListener("click", () => {
         if (isOn) this.alsoTagged.delete(category.id)
         else this.alsoTagged.add(category.id)
+        this.followInJumps()
         this.render()
       })
     }

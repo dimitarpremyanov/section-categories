@@ -96,15 +96,21 @@ export class SectionJumper {
       this.show("Put your cursor in a tagged section first, or choose a category in the category panel")
       return
     }
-    const sections = Array.from(index.sectionsIn(category).values()).flat()
+    // Goes through only what the panel lists, if it is filtering this category
+    const filtered = this.plugin.filteredSections(category)
+    const sections = Array.from((filtered ?? index.sectionsIn(category)).values()).flat()
     if (sections.length === 0) {
-      this.show(`No sections are tagged ${category}`)
+      this.show(
+        filtered
+          ? `No ${category} sections match the search and filters in the category panel`
+          : `No sections are tagged ${category}`
+      )
       return
     }
 
     const position = findJump(sections, place, step)
     await this.open(sections[position], category, false)
-    this.show(`${category}: ${position + 1} of ${sections.length}`, 2000)
+    this.show(`${category}${filtered ? " (filtered)" : ""}: ${position + 1} of ${sections.length}`, 2000)
   }
 
   private currentPlace(): Place | null {

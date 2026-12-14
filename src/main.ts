@@ -6,7 +6,7 @@ import { ExplorerDots } from "./explorer"
 import { hideMarkersExtension } from "./hide-markers"
 import { SectionJumper } from "./jump"
 import { markerKeysExtension } from "./marker-keys"
-import { CategoryIndex } from "./index"
+import { CategoryIndex, TaggedSection } from "./index"
 import { CategoryPanelView, PANEL_VIEW } from "./panel"
 import { CategoryPickerModal } from "./picker"
 import { createReadingProcessor } from "./reading"
@@ -331,6 +331,15 @@ export default class SectionCategoriesPlugin extends Plugin {
       }
     }
     return { updated, failed }
+  }
+
+  // The sections the panel lists for a category, or null if it is not filtering that category
+  filteredSections(name: string): Map<string, TaggedSection[]> | null {
+    for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
+      const filtered = leaf.view instanceof CategoryPanelView ? leaf.view.filteredSections(name) : null
+      if (filtered) return filtered
+    }
+    return null
   }
 
   // Opens the panel on one category
