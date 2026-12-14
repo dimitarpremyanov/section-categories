@@ -15,6 +15,7 @@ Early development. Not yet in the community plugin list.
 - [x] A command for each category, so each one can have its own hotkey
 - [x] Coloured bands on tagged sections in the editor
 - [x] Category markers hidden in live preview until you need them
+- [x] Labels beside each heading showing all of its categories
 - [x] Coloured bands in reading view
 - [x] A side panel listing every section in a category across the vault
 - [x] A list of tags that match no category, to catch typos and leftovers

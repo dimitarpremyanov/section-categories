@@ -12,9 +12,20 @@ import { editorLivePreviewField } from "./support/obsidian"
 
 let view: EditorView
 let colours: Record<string, string>
+let opened: string[]
 const mode = new Compartment()
 const livePreview = (on: boolean) => editorLivePreviewField.init(() => on)
 const colourFor = (name: string) => colours[name.toLowerCase()] ?? null
+const categories = new Map<string, any>()
+const find = (name: string) => {
+  const id = name.toLowerCase()
+  if (!colours[id]) return null
+  // The same object each time, as in the settings
+  const category = categories.get(id) ?? { id, name: id[0].toUpperCase() + id.slice(1) }
+  category.colour = colours[id]
+  categories.set(id, category)
+  return category
+}
 
 // "|" marks the cursor, or both ends of a selection
 function open(text: string, extra: Extension = []) {
@@ -30,7 +41,7 @@ function open(text: string, extra: Extension = []) {
         history(),
         mode.of(livePreview(true)),
         sectionColourExtension(colourFor),
-        hideMarkersExtension(colourFor),
+        hideMarkersExtension(find, (category) => opened.push(category.name)),
         markerKeysExtension(),
         codeFolding(),
         extra,
@@ -40,11 +51,22 @@ function open(text: string, extra: Extension = []) {
 }
 
 const lineEls = () => Array.from(view.contentDOM.querySelectorAll<HTMLElement>(".cm-line"))
-const shown = () => lineEls().map((line) => line.textContent)
+// The text of each line, without the labels
+const shown = () =>
+  lineEls().map((line) => {
+    const copy = line.cloneNode(true) as HTMLElement
+    copy.querySelector(".sc-labels")?.remove()
+    return copy.textContent
+  })
+const labels = () =>
+  Array.from(view.contentDOM.querySelectorAll<HTMLElement>(".sc-labels")).map((el) =>
+    Array.from(el.children).map((label) => label.textContent)
+  )
 const moveTo = (text: string) => view.dispatch({ selection: { anchor: view.state.doc.toString().indexOf(text) } })
 
 beforeEach(() => {
   colours = { criminal: "red", tort: "blue" }
+  opened = []
 })
 afterEach(() => view.destroy())
 
@@ -75,12 +97,35 @@ describe("hiding markers", () => {
     expect(shown()).toEqual(["intro", "# A", "text", "# B"])
   })
 
-  it("shows dots in place of a marker with several categories", () => {
+  it("shows a label for every category in place of the marker", () => {
     open(text)
-    const dots = view.contentDOM.querySelectorAll(".sc-heading-dots")
-    expect(dots).toHaveLength(1)
-    expect(dots[0].getAttribute("aria-label")).toBe("Criminal, Tort")
-    expect(dots[0].childElementCount).toBe(2)
+    expect(labels()).toEqual([["Tort"], ["Criminal", "Tort"]])
+    moveTo("# B")
+    expect(labels()).toEqual([["Tort"]])
+  })
+
+  it("shows each category once, spelled as in the settings", () => {
+    open("intro|\n# A\n%% category: tort, TORT %%")
+    expect(labels()).toEqual([["Tort"]])
+  })
+
+  it("opens the category when a label is clicked, without moving the cursor", () => {
+    open(text)
+    const label = view.contentDOM.querySelectorAll<HTMLElement>(".sc-label")[1]
+    const mousedown = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
+    label.dispatchEvent(mousedown)
+    label.click()
+    expect(opened).toEqual(["Criminal"])
+    expect(mousedown.defaultPrevented).toBe(true)
+    expect(view.state.selection.main.head).toBe(5)
+  })
+
+  it("updates labels when a category is recoloured", () => {
+    open(text)
+    colours.tort = "green"
+    view.dispatch({ effects: refreshEffect.of(null) })
+    const label = view.contentDOM.querySelector<HTMLElement>(".sc-label")
+    expect(label?.style.getPropertyValue("--sc-colour")).toBe("green")
   })
 
   it("keeps a marker visible if any name matches no category", () => {

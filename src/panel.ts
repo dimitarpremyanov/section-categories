@@ -4,6 +4,7 @@ import { ItemView, Keymap, Notice, TFile, ViewStateResult, WorkspaceLeaf, deboun
 import type SectionCategoriesPlugin from "./main"
 import { CategoryPickerModal } from "./picker"
 import { categoryNameProblem, countOf, sameName } from "./sections"
+import type { Category } from "./settings"
 
 export const PANEL_VIEW = "section-categories-panel"
 
@@ -55,6 +56,14 @@ export class CategoryPanelView extends ItemView {
     this.render()
   }
 
+  select(category: Category): void {
+    this.selected = category.name
+    this.plugin.jumper.choose(category.name)
+    this.showUnmatched = false
+    this.app.workspace.requestSaveLayout()
+    this.render()
+  }
+
   // Keeps the same category chosen when it is renamed
   categoryRenamed(oldName: string, newName: string): void {
     if (this.selected === null || !sameName(this.selected, oldName)) return
@@ -94,13 +103,7 @@ export class CategoryPanelView extends ItemView {
       if (this.plugin.index.ready) {
         button.createSpan({ cls: "sc-panel-count", text: String(this.plugin.index.count(category.name)) })
       }
-      button.addEventListener("click", () => {
-        this.selected = category.name
-        this.plugin.jumper.choose(category.name)
-        this.showUnmatched = false
-        this.app.workspace.requestSaveLayout()
-        this.render()
-      })
+      button.addEventListener("click", () => this.select(category))
     }
 
     if (unmatched.length > 0) {

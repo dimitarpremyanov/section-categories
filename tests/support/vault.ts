@@ -41,6 +41,7 @@ export async function startPlugin(notes: Record<string, string>, saved: object |
       ...events(),
       onLayoutReady() {},
       requestSaveLayout() {},
+      async revealLeaf() {},
       getLeavesOfType: (type: string) => leaves[type] ?? [],
       iterateAllLeaves: (visit: (leaf: any) => void) => Object.values(leaves).flat().forEach(visit),
     },

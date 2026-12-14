@@ -122,12 +122,33 @@
   padding-inline-start: 6px;
 }
 
-/* Dots after a heading with several categories, shown while its marker is hidden */
-.sc-heading-dots {
-  display: inline-flex;
-  gap: 4px;
+/* Category labels beside a heading */
+.sc-labels {
   margin-inline-start: 8px;
+  user-select: none;
+}
+
+.sc-label {
+  display: inline-block;
+  margin-inline-end: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--sc-colour);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--sc-colour) 18%, var(--background-primary));
+  color: var(--text-normal);
+  cursor: pointer;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-style: normal;
+  font-weight: var(--font-normal);
+  letter-spacing: normal;
+  line-height: 1.5;
   vertical-align: middle;
+  white-space: nowrap;
+}
+
+.sc-label:hover {
+  background-color: color-mix(in srgb, var(--sc-colour) 35%, var(--background-primary));
 }
 
 .sc-dot {

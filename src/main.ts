@@ -40,9 +40,13 @@ export default class SectionCategoriesPlugin extends Plugin {
     await this.loadSettings()
     this.addSettingTab(new SectionCategoriesSettingTab(this.app, this))
     this.registerEditorExtension(sectionColourExtension((name) => this.colourFor(name)))
-    this.registerEditorExtension(hideMarkersExtension((name) => this.colourFor(name)))
+    const find = (name: string): Category | null => this.categoryFor(name)
+    const open = (category: Category): void => {
+      void this.showCategory(category)
+    }
+    this.registerEditorExtension(hideMarkersExtension(find, open))
     this.registerEditorExtension(markerKeysExtension())
-    this.registerMarkdownPostProcessor(createReadingProcessor((name) => this.colourFor(name)))
+    this.registerMarkdownPostProcessor(createReadingProcessor(find, open))
 
     // Reading view only redraws the blocks that changed, but tagging a heading changes the colour
     // of every block below it. So when a note's sections change, redraw its reading view fully.
@@ -140,9 +144,12 @@ export default class SectionCategoriesPlugin extends Plugin {
     )
   }
 
+  categoryFor(name: string): Category | null {
+    return this.settings.categories.find((item) => sameName(item.name, name)) ?? null
+  }
+
   colourFor(name: string): string | null {
-    const category = this.settings.categories.find((item) => sameName(item.name, name))
-    return category ? category.colour : null
+    return this.categoryFor(name)?.colour ?? null
   }
 
   currentSection(editor: Editor): Section | null {
@@ -324,6 +331,14 @@ export default class SectionCategoriesPlugin extends Plugin {
       }
     }
     return { updated, failed }
+  }
+
+  // Opens the panel on one category
+  async showCategory(category: Category): Promise<void> {
+    await this.openPanel()
+    for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
+      if (leaf.view instanceof CategoryPanelView) leaf.view.select(category)
+    }
   }
 
   // Opens the panel in the right sidebar, or shows it if it is already open

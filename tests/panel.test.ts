@@ -30,6 +30,14 @@ describe("the category panel", () => {
     expect(el.textContent).toContain("No sections are tagged To revise yet")
   })
 
+  it("switches to a category when its label is clicked in a note", async () => {
+    const { plugin, el, isActive, items } = await openPanel(notes())
+    button(el, "Unmatched tags")!.click()
+    await plugin.showCategory(plugin.settings.categories[1])
+    expect(isActive("Tort")).toBe(true)
+    expect(items()).toEqual(["Three"])
+  })
+
   it("says when notes are still being read", async () => {
     const { plugin, view, el } = await openPanel(notes())
     plugin.index = new CategoryIndex()

@@ -1,18 +1,19 @@
 // Hides category markers in live preview, unless the cursor is on the marker or its heading.
-// Source mode always shows them.
+// Coloured labels beside the heading take their place. Source mode always shows the markers.
 
 import { EditorSelection, EditorState, Extension, Prec, Range, StateField } from "@codemirror/state"
 import { Decoration, DecorationSet, EditorView, WidgetType } from "@codemirror/view"
 import { editorLivePreviewField } from "obsidian"
 import { refreshEffect } from "./editor"
+import { FindCategory, OpenCategory, createLabels, matchCategories } from "./labels"
 import { findSections } from "./sections"
+import type { Category } from "./settings"
 
 interface Marker {
   headingStart: number
   headingEnd: number
   markerEnd: number
-  names: string[]
-  colours: string[]
+  labels: LabelsWidget
 }
 
 interface HiddenMarkers {
@@ -21,53 +22,45 @@ interface HiddenMarkers {
   decorations: DecorationSet
 }
 
-// Stands in for the marker of a section with several categories, as the band only shows the first
-class CategoryDots extends WidgetType {
+// Stands in for a hidden marker
+class LabelsWidget extends WidgetType {
+  // What the labels look like, as a category can be renamed or recoloured in place
+  private key: string
+
   constructor(
-    private names: string[],
-    private colours: string[]
+    private categories: Category[],
+    private open: OpenCategory
   ) {
     super()
+    this.key = JSON.stringify(categories.map(({ id, name, colour }) => [id, name, colour]))
   }
 
-  eq(other: CategoryDots): boolean {
-    return this.names.join() === other.names.join() && this.colours.join() === other.colours.join()
+  eq(other: LabelsWidget): boolean {
+    return this.key === other.key
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const document = view.dom.ownerDocument
-    const dots = document.createElement("span")
-    dots.className = "sc-heading-dots"
-    dots.setAttribute("aria-label", this.names.join(", "))
-    for (const colour of this.colours) {
-      const dot = document.createElement("span")
-      dot.className = "sc-dot"
-      dot.style.setProperty("--sc-colour", colour)
-      dots.appendChild(dot)
-    }
-    return dots
+    return createLabels(view.dom.ownerDocument, this.categories, this.open)
   }
 
-  // Lets a click on the dots move the cursor to the heading, which shows the marker
+  // Clicks are for the labels, so the editor leaves the cursor where it is
   ignoreEvent(): boolean {
-    return false
+    return true
   }
 }
 
-function findMarkers(state: EditorState, colourFor: (name: string) => string | null): Marker[] {
+function findMarkers(state: EditorState, find: FindCategory, open: OpenCategory): Marker[] {
   const markers: Marker[] = []
   for (const { headingLine, markerLine, categories } of findSections(state.doc.toString().split("\n"))) {
     if (markerLine === null || categories.length === 0) continue
-    const colours = categories.map(colourFor).filter((colour): colour is string => colour !== null)
     // A marker with a name that matches no category stays visible, so typos can be spotted
-    if (colours.length < categories.length) continue
+    if (categories.some((name) => find(name) === null)) continue
     const heading = state.doc.line(headingLine + 1)
     markers.push({
       headingStart: heading.from,
       headingEnd: heading.to,
       markerEnd: state.doc.line(markerLine + 1).to,
-      names: categories,
-      colours,
+      labels: new LabelsWidget(matchCategories(categories, find), open),
     })
   }
   return markers
@@ -75,20 +68,19 @@ function findMarkers(state: EditorState, colourFor: (name: string) => string | n
 
 function decorate(markers: Marker[], selection: EditorSelection): DecorationSet {
   const hidden: Range<Decoration>[] = []
-  for (const { headingStart, headingEnd, markerEnd, names, colours } of markers) {
+  for (const { headingStart, headingEnd, markerEnd, labels } of markers) {
     if (selection.ranges.some((range) => range.from <= markerEnd && range.to >= headingStart)) continue
-    const widget = names.length > 1 ? new CategoryDots(names, colours) : undefined
     // Starts before the line break, so no empty line is left behind
-    hidden.push(Decoration.replace({ widget }).range(headingEnd, markerEnd))
+    hidden.push(Decoration.replace({ widget: labels }).range(headingEnd, markerEnd))
   }
   return Decoration.set(hidden)
 }
 
-export function hideMarkersExtension(colourFor: (name: string) => string | null): Extension {
+export function hideMarkersExtension(find: FindCategory, open: OpenCategory): Extension {
   const build = (state: EditorState, known?: Marker[]): HiddenMarkers => {
     const live = state.field(editorLivePreviewField, false) ?? false
     if (!live) return { live, markers: [], decorations: Decoration.none }
-    const markers = known ?? findMarkers(state, colourFor)
+    const markers = known ?? findMarkers(state, find, open)
     return { live, markers, decorations: decorate(markers, state.selection) }
   }
 
