@@ -1,7 +1,8 @@
 import { App, PluginSettingTab, Setting } from "obsidian"
 import type SectionCategoriesPlugin from "./main"
+import { DeleteCategoryModal } from "./delete-modal"
 import { CategoryNameModal } from "./name-modal"
-import { categoryNameProblem, newCategoryId } from "./sections"
+import { categoryNameProblem, countOf, newCategoryId, sameName } from "./sections"
 
 export interface Category {
   // Never changes, so hotkeys keep working when the category is renamed
@@ -41,7 +42,7 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
       )
       .setHeading()
 
-    this.plugin.settings.categories.forEach((category, index) => {
+    this.plugin.settings.categories.forEach((category) => {
       new Setting(containerEl)
         .setName(category.name)
         .addButton((button) => button.setButtonText("Rename").onClick(() => this.openRename(category)))
@@ -55,11 +56,7 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
           button
             .setIcon("trash")
             .setTooltip("Delete category")
-            .onClick(async () => {
-              this.plugin.settings.categories.splice(index, 1)
-              await this.plugin.saveSettings()
-              this.display()
-            })
+            .onClick(() => this.openDelete(category))
         )
     })
 
@@ -100,6 +97,38 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
       validate: (name) => this.nameProblem(name, category),
       onSubmit: async (name) => {
         await this.plugin.renameCategory(category, name)
+        this.display()
+      },
+    }).open()
+  }
+
+  private openDelete(category: Category): void {
+    const { index, settings } = this.plugin
+    const others = settings.categories.filter((item) => item !== category)
+    // Earlier versions allowed two categories with the same name. They share their tags,
+    // so deleting one must leave the tags alone for the other.
+    const shared = others.some((item) => sameName(item.name, category.name))
+    const sections = index.count(category.name)
+
+    let description: string
+    if (shared) {
+      description = "Another category has the same name, so the tags in your notes will stay with that one."
+    } else if (!index.ready) {
+      description = "Your notes are still being read, so it is not known yet how many sections use this category."
+    } else if (sections === 0) {
+      description = "No sections use this category."
+    } else {
+      const notes = index.sectionsIn(category.name).size
+      description = `Used by ${countOf(sections, "section")} in ${countOf(notes, "note")}.`
+    }
+
+    new DeleteCategoryModal(this.app, {
+      category,
+      description,
+      askAboutTags: !shared && (!index.ready || sections > 0),
+      targets: others,
+      onDelete: async (action) => {
+        await this.plugin.deleteCategory(category, action)
         this.display()
       },
     }).open()

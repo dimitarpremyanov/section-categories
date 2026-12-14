@@ -1,5 +1,6 @@
 import { Editor, MarkdownView, Notice, Plugin } from "obsidian"
 import type { EditorView } from "@codemirror/view"
+import type { TagAction } from "./delete-modal"
 import { refreshEffect, sectionColourExtension } from "./editor"
 import { ExplorerDots } from "./explorer"
 import { CategoryIndex } from "./index"
@@ -9,10 +10,11 @@ import { createReadingProcessor } from "./reading"
 import {
   Section,
   chooseCategory,
+  countOf,
   findSections,
   formatMarker,
   newCategoryId,
-  renameCategoryInText,
+  replaceCategoryInText,
   sameName,
   sectionAtLine,
   sectionSignature,
@@ -212,6 +214,54 @@ export default class SectionCategoriesPlugin extends Plugin {
     const oldName = category.name
     if (oldName === newName) return
 
+    const { updated, failed } = await this.replaceInNotes(oldName, newName)
+    category.name = newName
+    this.updatePanelChoice(oldName, newName)
+    await this.saveSettings()
+
+    new Notice(`Renamed ${oldName} to ${newName} and updated ${countOf(updated, "note")}`)
+    this.reportFailed(oldName, failed)
+  }
+
+  // Deletes a category from the settings, and keeps, removes or moves its tags in notes
+  async deleteCategory(category: Category, action: TagAction): Promise<void> {
+    const { name } = category
+    let message = `Deleted ${name}`
+    let failed: string[] = []
+
+    if (action.type !== "keep") {
+      const newName = action.type === "move" ? action.target.name : null
+      const result = await this.replaceInNotes(name, newName)
+      failed = result.failed
+      message += ` and updated ${countOf(result.updated, "note")}`
+      if (newName !== null) this.updatePanelChoice(name, newName)
+    }
+
+    this.settings.categories = this.settings.categories.filter((item) => item !== category)
+    await this.saveSettings()
+
+    new Notice(message)
+    this.reportFailed(name, failed)
+  }
+
+  // Keeps the panel on the same sections when their category gets a different name
+  private updatePanelChoice(oldName: string, newName: string): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
+      if (leaf.view instanceof CategoryPanelView) leaf.view.categoryRenamed(oldName, newName)
+    }
+  }
+
+  private reportFailed(oldName: string, failed: string[]): void {
+    if (failed.length === 0) return
+    // Stays on screen until clicked, as these notes still use the old name
+    new Notice(`These notes could not be updated and still use ${oldName}:\n${failed.join("\n")}`, 0)
+  }
+
+  // Swaps a category's name in every note that uses it, or takes it out if the new name is null
+  private async replaceInNotes(
+    oldName: string,
+    newName: string | null
+  ): Promise<{ updated: number; failed: string[] }> {
     // Saves open notes first, so edits from the last couple of seconds are included
     const saves: Promise<void>[] = []
     this.app.workspace.iterateAllLeaves((leaf) => {
@@ -225,26 +275,15 @@ export default class SectionCategoriesPlugin extends Plugin {
       try {
         // Checks first, so notes without the category are never written to
         const text = await this.app.vault.cachedRead(file)
-        if (renameCategoryInText(text, oldName, newName) === text) continue
-        await this.app.vault.process(file, (current) => renameCategoryInText(current, oldName, newName))
+        if (replaceCategoryInText(text, oldName, newName) === text) continue
+        await this.app.vault.process(file, (current) => replaceCategoryInText(current, oldName, newName))
         updated++
       } catch (error) {
         console.error(`Section Categories: could not update ${file.path}`, error)
         failed.push(file.path)
       }
     }
-
-    category.name = newName
-    for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
-      if (leaf.view instanceof CategoryPanelView) leaf.view.categoryRenamed(oldName, newName)
-    }
-    await this.saveSettings()
-
-    new Notice(`Renamed ${oldName} to ${newName} and updated ${updated} ${updated === 1 ? "note" : "notes"}`)
-    if (failed.length > 0) {
-      // Stays on screen until clicked, as these notes still use the old name
-      new Notice(`These notes could not be updated and still use ${oldName}:\n${failed.join("\n")}`, 0)
-    }
+    return { updated, failed }
   }
 
   // Opens the panel in the right sidebar, or shows it if it is already open

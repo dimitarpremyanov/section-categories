@@ -29,6 +29,11 @@ export function formatMarker(categories: string[]): string {
   return `%% category: ${categories.join(", ")} %%`
 }
 
+// For example "1 note" or "3 notes"
+export function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`
+}
+
 export function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
@@ -61,18 +66,30 @@ export function chooseCategory(current: string[], chosen: string, mode: "replace
   return mode === "replace" ? [chosen] : [...current, chosen]
 }
 
-// Swaps a category's name in every marker in a note, leaving the rest of the text untouched
-export function renameCategoryInText(text: string, oldName: string, newName: string): string {
+// Swaps a category's name in every marker in a note, or takes it out if the new name is null.
+// The rest of the text is left untouched.
+export function replaceCategoryInText(text: string, oldName: string, newName: string | null): string {
   // Splitting on \n alone keeps any \r on the end of its line, so line endings are preserved
   const lines = text.split("\n")
-  for (const section of findSections(lines)) {
-    if (section.markerLine === null || !section.categories.some((name) => sameName(name, oldName))) continue
-    const renamed = section.categories
-      .map((name) => (sameName(name, oldName) ? newName : name))
+  // Works from the bottom up, so removing a line does not move the markers still to be changed
+  for (const { markerLine, categories } of findSections(lines).reverse()) {
+    if (markerLine === null || !categories.some((name) => sameName(name, oldName))) continue
+    const updated = categories
+      .flatMap((name) => {
+        if (!sameName(name, oldName)) return [name]
+        return newName === null ? [] : [newName]
+      })
       // The section may already have the new name
       .filter((name, index, all) => all.findIndex((other) => sameName(other, name)) === index)
-    const lineEnd = lines[section.markerLine].endsWith("\r") ? "\r" : ""
-    lines[section.markerLine] = formatMarker(renamed) + lineEnd
+
+    if (updated.length > 0) {
+      const lineEnd = lines[markerLine].endsWith("\r") ? "\r" : ""
+      lines[markerLine] = formatMarker(updated) + lineEnd
+      continue
+    }
+    // If the marker was the last line, the heading above becomes the last line and needs no \r
+    if (markerLine === lines.length - 1) lines[markerLine - 1] = lines[markerLine - 1].replace(/\r$/, "")
+    lines.splice(markerLine, 1)
   }
   return lines.join("\n")
 }
