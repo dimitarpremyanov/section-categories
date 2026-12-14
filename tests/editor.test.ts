@@ -6,8 +6,8 @@ import { Compartment, EditorSelection, EditorState, type Extension } from "@code
 import { EditorView, keymap, runScopeHandlers } from "@codemirror/view"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { refreshEffect, sectionColourExtension } from "../src/editor"
-import { enterKeyExtension } from "../src/enter-key"
 import { hideMarkersExtension } from "../src/hide-markers"
+import { markerKeysExtension } from "../src/marker-keys"
 import { editorLivePreviewField } from "./support/obsidian"
 
 let view: EditorView
@@ -31,7 +31,7 @@ function open(text: string, extra: Extension = []) {
         mode.of(livePreview(true)),
         sectionColourExtension(colourFor),
         hideMarkersExtension(colourFor),
-        enterKeyExtension(),
+        markerKeysExtension(),
         codeFolding(),
         extra,
       ],
@@ -114,17 +114,18 @@ describe("hiding markers", () => {
   })
 })
 
+const TAG = "%% category: Tort %%"
+
+// Presses a key and returns the note, with "|" at the cursor
+function press(key: "Enter" | "Backspace", options: KeyboardEventInit = {}) {
+  const keyCode = key === "Enter" ? 13 : 8
+  runScopeHandlers(view, new KeyboardEvent("keydown", { key, keyCode, ...options }), "editor")
+  const doc = view.state.doc.toString()
+  const cursor = view.state.selection.main.head
+  return doc.slice(0, cursor) + "|" + doc.slice(cursor)
+}
+
 describe("pressing Enter", () => {
-  const TAG = "%% category: Tort %%"
-
-  function enter(text: string, extra?: Extension) {
-    open(text, extra)
-    runScopeHandlers(view, new KeyboardEvent("keydown", { key: "Enter", keyCode: 13 }), "editor")
-    const doc = view.state.doc.toString()
-    const cursor = view.state.selection.main.head
-    return doc.slice(0, cursor) + "|" + doc.slice(cursor)
-  }
-
   it.each([
     ["at the end of a tagged heading", `# A|\n${TAG}\ntext`, `# A\n${TAG}\n|\ntext`],
     ["when the marker is the last line", `# A|\n${TAG}`, `# A\n${TAG}\n|`],
@@ -135,12 +136,53 @@ describe("pressing Enter", () => {
     ["at the end of a marker", `# A\n${TAG}|\ntext`, `# A\n${TAG}\n|\ntext`],
     ["in a code block", `\`\`\`\n# A|\n${TAG}\n\`\`\``, `\`\`\`\n# A\n|\n${TAG}\n\`\`\``],
   ])("%s", (_, before, after) => {
-    expect(enter(before)).toBe(after)
+    open(before)
+    expect(press("Enter")).toBe(after)
     undo(view)
     expect(view.state.doc.toString()).toBe(before.replace(/\|/g, ""))
   })
 
   it("changes nothing in a read-only note", () => {
-    expect(enter(`# A|\n${TAG}`, EditorState.readOnly.of(true))).toBe(`# A|\n${TAG}`)
+    open(`# A|\n${TAG}`, EditorState.readOnly.of(true))
+    expect(press("Enter")).toBe(`# A|\n${TAG}`)
+  })
+})
+
+describe("pressing Backspace", () => {
+  it.each([
+    ["at the start of the text below a marker", `# A\n${TAG}\n|text\nmore`, `# A|text\n${TAG}\nmore`],
+    ["when that text is the last line", `# A\n${TAG}\n|text`, `# A|text\n${TAG}`],
+    ["on an empty line below a marker", `# A\n${TAG}\n|\ntext`, `# A|\n${TAG}\ntext`],
+    ["later in the text below a marker", `# A\n${TAG}\nte|xt`, `# A\n${TAG}\nt|xt`],
+    ["further down the section", `# A\n${TAG}\ntext\n|more`, `# A\n${TAG}\ntext|more`],
+    ["with text selected", `# A\n${TAG}\n|te|xt`, `# A\n${TAG}\n|xt`],
+    ["below an untagged heading", "# A\n|text", "# A|text"],
+    ["inside a marker", `# A\n${TAG}|\ntext`, `# A\n${TAG.slice(0, -1)}|\ntext`],
+    ["below a line that only looks like a marker", `text\n${TAG}\n|text`, `text\n${TAG}|text`],
+    ["at the very start of a note", `|# A\n${TAG}`, `|# A\n${TAG}`],
+  ])("%s", (_, before, after) => {
+    open(before)
+    expect(press("Backspace")).toBe(after)
+    undo(view)
+    expect(view.state.doc.toString()).toBe(before.replace(/\|/g, ""))
+  })
+
+  it("keeps the marker safe with Shift or Ctrl held too", () => {
+    for (const options of [{ shiftKey: true }, { ctrlKey: true }]) {
+      view?.destroy()
+      open(`# A\n${TAG}\n|text`)
+      expect(press("Backspace", options)).toBe(`# A|text\n${TAG}`)
+    }
+  })
+
+  it("reverses Enter", () => {
+    open(`# Theft| and fraud\n${TAG}\ntext`)
+    press("Enter")
+    expect(press("Backspace")).toBe(`# Theft|and fraud\n${TAG}\ntext`)
+  })
+
+  it("changes nothing in a read-only note", () => {
+    open(`# A\n${TAG}\n|text`, EditorState.readOnly.of(true))
+    expect(press("Backspace")).toBe(`# A\n${TAG}\n|text`)
   })
 })

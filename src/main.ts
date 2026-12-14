@@ -2,9 +2,9 @@ import { Editor, MarkdownView, Notice, Plugin } from "obsidian"
 import type { EditorView } from "@codemirror/view"
 import type { TagAction } from "./delete-modal"
 import { refreshEffect, sectionColourExtension } from "./editor"
-import { enterKeyExtension } from "./enter-key"
 import { ExplorerDots } from "./explorer"
 import { hideMarkersExtension } from "./hide-markers"
+import { markerKeysExtension } from "./marker-keys"
 import { CategoryIndex } from "./index"
 import { CategoryPanelView, PANEL_VIEW } from "./panel"
 import { CategoryPickerModal } from "./picker"
@@ -39,7 +39,7 @@ export default class SectionCategoriesPlugin extends Plugin {
     this.addSettingTab(new SectionCategoriesSettingTab(this.app, this))
     this.registerEditorExtension(sectionColourExtension((name) => this.colourFor(name)))
     this.registerEditorExtension(hideMarkersExtension((name) => this.colourFor(name)))
-    this.registerEditorExtension(enterKeyExtension())
+    this.registerEditorExtension(markerKeysExtension())
     this.registerMarkdownPostProcessor(createReadingProcessor((name) => this.colourFor(name)))
 
     // Reading view only redraws the blocks that changed, but tagging a heading changes the colour
