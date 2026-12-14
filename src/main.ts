@@ -209,6 +209,23 @@ export default class SectionCategoriesPlugin extends Plugin {
     }
   }
 
+  async addCategory(name: string): Promise<void> {
+    const { categories } = this.settings
+    const id = newCategoryId(
+      name,
+      categories.map((category) => category.id)
+    )
+    categories.push({ id, name, colour: "#888888" })
+    await this.saveSettings()
+  }
+
+  // Moves tags that match no category to one that exists
+  async moveUnmatchedTag(name: string, target: Category): Promise<void> {
+    const { updated, failed } = await this.replaceInNotes(name, target.name)
+    new Notice(`Moved ${name} to ${target.name} and updated ${countOf(updated, "note")}`)
+    this.reportFailed(name, failed)
+  }
+
   // Renames a category in the settings and in every note that uses it
   async renameCategory(category: Category, newName: string): Promise<void> {
     const oldName = category.name

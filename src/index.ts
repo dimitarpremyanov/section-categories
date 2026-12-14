@@ -75,6 +75,20 @@ export class CategoryIndex {
     return (this.byFile.get(path) ?? []).flatMap((section) => section.categories)
   }
 
+  // Names used in notes that match none of the given categories, such as typos or tags left
+  // behind by a deleted category. Spelled the way they are first found.
+  unmatchedNames(categories: string[]): string[] {
+    const known = new Set(categories.map((name) => name.trim().toLowerCase()))
+    const found = new Map<string, string>()
+    for (const sections of this.byFile.values()) {
+      for (const name of sections.flatMap((section) => section.categories)) {
+        const key = name.trim().toLowerCase()
+        if (!known.has(key) && !found.has(key)) found.set(key, name)
+      }
+    }
+    return Array.from(found.values()).sort((a, b) => a.localeCompare(b))
+  }
+
   count(category: string): number {
     let total = 0
     for (const sections of this.byFile.values()) {

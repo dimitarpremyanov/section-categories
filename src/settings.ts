@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting } from "obsidian"
 import type SectionCategoriesPlugin from "./main"
 import { DeleteCategoryModal } from "./delete-modal"
 import { CategoryNameModal } from "./name-modal"
-import { categoryNameProblem, countOf, newCategoryId, sameName } from "./sections"
+import { categoryNameProblem, countOf, sameName } from "./sections"
 
 export interface Category {
   // Never changes, so hotkeys keep working when the category is renamed
@@ -76,13 +76,7 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
       initial: "",
       validate: (name) => this.nameProblem(name),
       onSubmit: async (name) => {
-        const { categories } = this.plugin.settings
-        const id = newCategoryId(
-          name,
-          categories.map((category) => category.id)
-        )
-        categories.push({ id, name, colour: "#888888" })
-        await this.plugin.saveSettings()
+        await this.plugin.addCategory(name)
         this.display()
       },
     }).open()

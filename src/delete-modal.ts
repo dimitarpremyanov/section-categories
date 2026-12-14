@@ -79,5 +79,5 @@ export class DeleteCategoryModal extends Modal {
 function describeAction(action: TagAction, category: Category): string {
   if (action.type === "move") return `Tagged sections will use ${action.target.name} instead. This cannot be undone.`
   if (action.type === "remove") return "The tags will be removed, but the rest of each note stays the same. This cannot be undone."
-  return `The sections lose their colour. Adding a category called ${category.name} again brings it back.`
+  return `The sections lose their colour and are listed under "Unmatched tags" in the category panel. Adding a category called ${category.name} again brings the colour back.`
 }

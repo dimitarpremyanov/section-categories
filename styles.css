@@ -80,6 +80,37 @@
   font-size: var(--font-ui-small);
 }
 
+/* Tags that match no category */
+.sc-unmatched {
+  --sc-colour: var(--text-faint);
+}
+
+.sc-unmatched-intro {
+  margin-bottom: 14px;
+}
+
+.sc-panel-list.sc-unmatched {
+  margin-bottom: 20px;
+}
+
+.sc-unmatched-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sc-unmatched-name {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.sc-unmatched-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
 /* File explorer dots, on the right of the note's row */
 .sc-explorer-dots {
   display: flex;
