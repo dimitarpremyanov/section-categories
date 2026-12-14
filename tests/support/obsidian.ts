@@ -161,6 +161,17 @@ class Text {
   }
 }
 
+export class SearchComponent extends Text {
+  constructor(container: HTMLElement) {
+    super()
+    container.append(this.inputEl)
+  }
+  setPlaceholder(text: string) {
+    this.inputEl.placeholder = text
+    return this
+  }
+}
+
 class Dropdown {
   selectEl = document.createElement("select")
   addOption(value: string, text: string) {

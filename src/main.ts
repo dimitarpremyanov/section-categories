@@ -337,7 +337,10 @@ export default class SectionCategoriesPlugin extends Plugin {
   async showCategory(category: Category): Promise<void> {
     await this.openPanel()
     for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
-      if (leaf.view instanceof CategoryPanelView) leaf.view.select(category)
+      if (!(leaf.view instanceof CategoryPanelView)) continue
+      leaf.view.select(category)
+      // An old search could hide the section whose label was clicked
+      leaf.view.clearFilters()
     }
   }
 

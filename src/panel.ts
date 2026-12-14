@@ -1,6 +1,8 @@
 // The sidebar panel that lists every section with the chosen category across the vault
 
-import { ItemView, Keymap, Notice, TFile, ViewStateResult, WorkspaceLeaf, debounce } from "obsidian"
+import { ItemView, Keymap, Notice, SearchComponent, TFile, ViewStateResult, WorkspaceLeaf, debounce } from "obsidian"
+import { countSections, matchingSearch, withAllCategories } from "./filter"
+import type { TaggedSection } from "./index"
 import type SectionCategoriesPlugin from "./main"
 import { CategoryPickerModal } from "./picker"
 import { categoryNameProblem, countOf, sameName } from "./sections"
@@ -13,6 +15,12 @@ export class CategoryPanelView extends ItemView {
   private selected: string | null = null
   // Whether the tags that match no category are showing, instead of the selected category
   private showUnmatched = false
+  // The ids of other categories a section must also have to be listed
+  private alsoTagged = new Set<string>()
+  private search = ""
+  // The search box is kept between redraws, as replacing it would interrupt typing
+  private layout: { top: HTMLElement; searchRow: HTMLElement; searchBox: SearchComponent; results: HTMLElement } | null =
+    null
   private stopListening: (() => void) | null = null
   // Waits until edits pause before redrawing, so typing in a note does not redraw the panel on every key
   private scheduleRender = debounce(() => this.render(), 300, true)
@@ -57,10 +65,18 @@ export class CategoryPanelView extends ItemView {
   }
 
   select(category: Category): void {
+    if (this.selected === null || !sameName(this.selected, category.name)) this.alsoTagged.clear()
     this.selected = category.name
     this.plugin.jumper.choose(category.name)
     this.showUnmatched = false
     this.app.workspace.requestSaveLayout()
+    this.render()
+  }
+
+  clearFilters(): void {
+    this.alsoTagged.clear()
+    this.search = ""
+    this.layout?.searchBox.setValue("")
     this.render()
   }
 
@@ -71,10 +87,31 @@ export class CategoryPanelView extends ItemView {
     this.app.workspace.requestSaveLayout()
   }
 
-  render(): void {
+  private getLayout() {
+    if (this.layout) return this.layout
     const container = this.contentEl
     container.empty()
     container.addClass("sc-panel")
+    const top = container.createDiv()
+    const searchRow = container.createDiv({ cls: "sc-panel-search" })
+    const searchBox = new SearchComponent(searchRow)
+      .setPlaceholder("Search headings and notes...")
+      .setValue(this.search)
+      .onChange((value) => {
+        this.search = value
+        this.render()
+      })
+    const results = container.createDiv()
+    this.layout = { top, searchRow, searchBox, results }
+    return this.layout
+  }
+
+  render(): void {
+    const { top, searchRow, results } = this.getLayout()
+    top.empty()
+    results.empty()
+    // Shown again below if there are sections to search
+    searchRow.hidden = true
 
     const { index, settings } = this.plugin
     const categories = settings.categories
@@ -83,7 +120,7 @@ export class CategoryPanelView extends ItemView {
     if (index.ready && unmatched.length === 0) this.showUnmatched = false
 
     if (categories.length === 0 && unmatched.length === 0) {
-      container.createDiv({ cls: "sc-panel-empty", text: "Add a category in the Section Categories settings to get started." })
+      results.createDiv({ cls: "sc-panel-empty", text: "Add a category in the Section Categories settings to get started." })
       return
     }
 
@@ -93,7 +130,7 @@ export class CategoryPanelView extends ItemView {
     if (selected) this.selected = selected.name
     const showUnmatched = unmatched.length > 0 && (this.showUnmatched || !selected)
 
-    const picker = container.createDiv({ cls: "sc-panel-categories" })
+    const picker = top.createDiv({ cls: "sc-panel-categories" })
     for (const category of categories) {
       const button = picker.createEl("button", { cls: "sc-panel-category" })
       if (category === selected && !showUnmatched) button.addClass("is-active")
@@ -119,26 +156,74 @@ export class CategoryPanelView extends ItemView {
     }
 
     if (!this.plugin.index.ready) {
-      container.createDiv({ cls: "sc-panel-empty", text: "Reading your notes..." })
+      results.createDiv({ cls: "sc-panel-empty", text: "Reading your notes..." })
       return
     }
 
     if (showUnmatched || !selected) {
-      this.renderUnmatched(container, unmatched)
+      this.renderUnmatched(results, unmatched)
       return
     }
 
-    if (index.count(selected.name) === 0) {
-      container.createDiv({
+    const all = index.sectionsIn(selected.name)
+    if (all.size === 0) {
+      results.createDiv({
         cls: "sc-panel-empty",
         text: `No sections are tagged ${selected.name} yet. Put your cursor in a section and run "Tag current section".`,
       })
       return
     }
 
-    const list = container.createDiv({ cls: "sc-panel-list" })
+    searchRow.hidden = false
+    const also = categories.filter((category) => category !== selected && this.alsoTagged.has(category.id))
+    const tagged = withAllCategories(
+      all,
+      also.map((category) => category.name)
+    )
+    this.renderAlsoTagged(results, selected, tagged, also)
+
+    const shown = matchingSearch(tagged, this.search)
+    if (also.length > 0 || this.search.trim().length > 0) {
+      const summary = results.createDiv({ cls: "sc-panel-summary" })
+      const total = countOf(countSections(all), "section")
+      summary.createSpan({ text: shown.size === 0 ? "No sections match" : `${countSections(shown)} of ${total}` })
+      const clear = summary.createEl("button", { text: "Clear" })
+      clear.addEventListener("click", () => this.clearFilters())
+    }
+
+    const list = results.createDiv({ cls: "sc-panel-list" })
     list.style.setProperty("--sc-colour", selected.colour)
-    this.renderSections(list, selected.name)
+    this.renderSections(list, selected.name, shown)
+  }
+
+  // Buttons for narrowing the list to sections that have other categories too
+  private renderAlsoTagged(
+    container: HTMLElement,
+    selected: Category,
+    tagged: Map<string, TaggedSection[]>,
+    also: Category[]
+  ): void {
+    // Only offers categories that would leave something to show, and those already on
+    const options = this.plugin.settings.categories.filter(
+      (category) =>
+        category !== selected && (also.includes(category) || withAllCategories(tagged, [category.name]).size > 0)
+    )
+    if (options.length === 0) return
+
+    const row = container.createDiv({ cls: "sc-panel-also" })
+    row.createSpan({ cls: "sc-panel-also-label", text: "Also tagged" })
+    for (const category of options) {
+      const isOn = also.includes(category)
+      const button = row.createEl("button", { cls: "sc-panel-category", text: category.name })
+      if (isOn) button.addClass("is-active")
+      button.setAttribute("aria-pressed", String(isOn))
+      button.style.setProperty("--sc-colour", category.colour)
+      button.addEventListener("click", () => {
+        if (isOn) this.alsoTagged.delete(category.id)
+        else this.alsoTagged.add(category.id)
+        this.render()
+      })
+    }
   }
 
   // Lists each tag that matches no category, with ways to fix it
@@ -170,7 +255,7 @@ export class CategoryPanelView extends ItemView {
         })
       }
 
-      this.renderSections(group, name)
+      this.renderSections(group, name, this.plugin.index.sectionsIn(name))
     }
   }
 
@@ -183,15 +268,16 @@ export class CategoryPanelView extends ItemView {
       new Notice(problem)
       return
     }
+    this.clearFilters()
     // Shown next if this was the last unmatched tag
     this.selected = name
     await this.plugin.addCategory(name)
     new Notice(`Created ${name}. You can change its colour in the Section Categories settings.`)
   }
 
-  // Lists the sections tagged with a name, grouped by note
-  private renderSections(list: HTMLElement, name: string): void {
-    for (const [path, sections] of this.plugin.index.sectionsIn(name)) {
+  // Lists sections tagged with a name, grouped by note
+  private renderSections(list: HTMLElement, name: string, groups: Map<string, TaggedSection[]>): void {
+    for (const [path, sections] of groups) {
       const file = this.app.vault.getAbstractFileByPath(path)
       if (!(file instanceof TFile)) continue
 

@@ -80,6 +80,48 @@
   font-size: var(--font-ui-small);
 }
 
+/* Narrowing down the panel */
+.sc-panel-search {
+  margin-bottom: 10px;
+}
+
+.sc-panel-search[hidden] {
+  display: none;
+}
+
+.sc-panel-also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.sc-panel-also-label,
+.sc-panel-summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.sc-panel-also .sc-panel-category {
+  height: auto;
+  padding: 2px 8px;
+  font-size: var(--font-ui-smaller);
+}
+
+.sc-panel-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.sc-panel-summary button {
+  height: auto;
+  padding: 2px 8px;
+  font-size: var(--font-ui-smaller);
+}
+
 /* Tags that match no category */
 .sc-unmatched {
   --sc-colour: var(--text-faint);

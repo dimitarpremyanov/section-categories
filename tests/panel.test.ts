@@ -64,6 +64,119 @@ describe("the category panel", () => {
   })
 })
 
+describe("narrowing down the panel", () => {
+  const notes = () => ({
+    "Crime/Theft Act.md": "# Dishonesty\n%% category: Criminal, To revise %%\n# Appropriation\n%% category: Criminal %%",
+    "Overlap.md": "# Assault\n%% category: Criminal, Tort %%\n# Battery\n%% category: criminal, tort, to revise %%",
+  })
+
+  async function open() {
+    const started = await openPanel(notes())
+    const { el } = started
+    document.body.append(el)
+    const input = el.querySelector("input")!
+    const type = (text: string) => {
+      input.value = text
+      input.dispatchEvent(new Event("input"))
+    }
+    const also = (name: string) => button(el.querySelector(".sc-panel-also") ?? document.createElement("div"), name)
+    const summary = () => el.querySelector(".sc-panel-summary")?.firstChild?.textContent
+    return { ...started, input, type, also, summary }
+  }
+
+  it("searches headings and note names, with words in any order", async () => {
+    const { type, items, summary } = await open()
+    expect(summary()).toBeUndefined()
+    type("  DISHON ")
+    expect(items()).toEqual(["Dishonesty"])
+    expect(summary()).toBe("1 of 4 sections")
+    type("approp theft")
+    expect(items()).toEqual(["Appropriation"])
+    type("crime/")
+    expect(items()).toEqual(["Dishonesty", "Appropriation"])
+  })
+
+  it("ignores accents", async () => {
+    const { setNote, view, type, items } = await open()
+    setNote("a.md", "# Résumé\n%% category: Criminal %%")
+    view.render()
+    type("resume")
+    expect(items()).toEqual(["Résumé"])
+  })
+
+  it("keeps the search box in place while typing and when notes change", async () => {
+    const { el, view, input, type } = await open()
+    input.focus()
+    type("a")
+    view.render()
+    expect(el.querySelector("input")).toBe(input)
+    expect(document.activeElement).toBe(input)
+  })
+
+  it("combines categories, and can be turned off again", async () => {
+    const { also, items, summary } = await open()
+    also("To revise")!.click()
+    expect(items()).toEqual(["Dishonesty", "Battery"])
+    expect(summary()).toBe("2 of 4 sections")
+    also("Tort")!.click()
+    expect(items()).toEqual(["Battery"])
+    also("To revise")!.click()
+    expect(items()).toEqual(["Assault", "Battery"])
+  })
+
+  it("only offers categories that would leave something to show", async () => {
+    const { el, setNote, view, also } = await open()
+    setNote("Overlap.md", "# Assault\n%% category: Criminal, Tort %%")
+    view.render()
+    also("To revise")!.click()
+    expect(also("Tort")).toBeUndefined()
+    setNote("Overlap.md", "")
+    setNote("Crime/Theft Act.md", "# Dishonesty\n%% category: Criminal %%")
+    view.render()
+    // Still there, so it can be turned off
+    expect(also("To revise")).toBeDefined()
+    expect(el.textContent).toContain("No sections match")
+  })
+
+  it("clears the search and filters together", async () => {
+    const { el, input, type, also, items } = await open()
+    also("Tort")!.click()
+    type("nothing like this")
+    expect(items()).toEqual([])
+    button(el, "Clear")!.click()
+    expect(input.value).toBe("")
+    expect(items()).toHaveLength(4)
+  })
+
+  it("keeps the search but not the filters when another category is chosen", async () => {
+    const { el, input, type, also, items } = await open()
+    type("overlap")
+    also("To revise")!.click()
+    button(el, "Tort")!.click()
+    expect(input.value).toBe("overlap")
+    expect(items()).toEqual(["Assault", "Battery"])
+  })
+
+  it("shows everything when a label is clicked in a note", async () => {
+    const { plugin, input, type, items } = await open()
+    type("nothing like this")
+    await plugin.showCategory(plugin.settings.categories[1])
+    expect(input.value).toBe("")
+    expect(items()).toEqual(["Assault", "Battery"])
+  })
+
+  it("hides the search box when there is nothing to search", async () => {
+    const { el, setNote, view } = await openPanel({ "a.md": "# A\n%% category: Typo %%" })
+    const row = el.querySelector<HTMLElement>(".sc-panel-search")!
+    expect(row.hidden).toBe(true)
+    button(el, "Unmatched tags")!.click()
+    expect(row.hidden).toBe(true)
+    setNote("a.md", "# A\n%% category: Criminal %%")
+    view.render()
+    expect(row.hidden).toBe(false)
+  })
+})
+
 describe("unmatched tags", () => {
   it("has no button when every tag matches", async () => {
     const { el } = await openPanel({ "b.md": notes()["b.md"] })
