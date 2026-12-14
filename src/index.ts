@@ -2,6 +2,7 @@
 // reading every note again each time it draws
 
 import { App } from "obsidian"
+import { previewText } from "./preview"
 import { findSections, sameName } from "./sections"
 
 export interface TaggedSection {
@@ -10,6 +11,8 @@ export interface TaggedSection {
   line: number
   level: number
   categories: string[]
+  // The start of the section's text, or empty if it has none
+  preview: string
 }
 
 // The # marks at the start of a heading, and any closing # marks at the end
@@ -104,15 +107,18 @@ export class CategoryIndex {
       return
     }
     const lines = text.split(/\r?\n/)
-    const tagged = findSections(lines)
-      .filter((section) => section.categories.length > 0)
-      .map((section) => ({
+    const tagged = findSections(lines).flatMap((section, position, all) => {
+      if (section.categories.length === 0) return []
+      const nextHeading = position + 1 < all.length ? all[position + 1].headingLine : lines.length
+      return {
         path,
         heading: lines[section.headingLine].replace(HEADING_MARKS, "").trim(),
         line: section.headingLine,
         level: section.level,
         categories: section.categories,
-      }))
+        preview: previewText(lines.slice(section.headingLine + 1, nextHeading)),
+      }
+    })
     if (tagged.length > 0) {
       this.byFile.set(path, tagged)
     } else {

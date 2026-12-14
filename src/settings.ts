@@ -13,6 +13,8 @@ export interface Category {
 
 export interface SectionCategoriesSettings {
   categories: Category[]
+  // Whether the panel shows the start of each section's text
+  showPreviews: boolean
 }
 
 export const DEFAULT_SETTINGS: SectionCategoriesSettings = {
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: SectionCategoriesSettings = {
     { id: "tort", name: "Tort", colour: "#3e63dd" },
     { id: "to-revise", name: "To revise", colour: "#f76b15" },
   ],
+  showPreviews: true,
 }
 
 export class SectionCategoriesSettingTab extends PluginSettingTab {
@@ -66,6 +69,16 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
         .setCta()
         .onClick(() => this.openAdd())
     )
+
+    new Setting(containerEl)
+      .setName("Show text previews")
+      .setDesc("Shows the start of each section's text in the category panel.")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showPreviews).onChange(async (value) => {
+          this.plugin.settings.showPreviews = value
+          await this.plugin.saveSettings()
+        })
+      )
   }
 
   private openAdd(): void {

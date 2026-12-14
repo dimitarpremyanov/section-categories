@@ -11,8 +11,9 @@ async function openPanel(notes: Record<string, string>, saved: object | null = n
   view.render()
   const el: HTMLElement = view.contentEl
   const isActive = (name: string) => button(el, name)?.classList.contains("is-active")
-  const items = () => Array.from(el.querySelectorAll(".sc-panel-item")).map((item) => item.textContent)
-  return { ...started, view, el, isActive, items }
+  const items = () => Array.from(el.querySelectorAll(".sc-panel-heading")).map((item) => item.textContent)
+  const previews = () => Array.from(el.querySelectorAll(".sc-panel-preview")).map((item) => item.textContent)
+  return { ...started, view, el, isActive, items, previews }
 }
 
 const notes = () => ({
@@ -36,6 +37,25 @@ describe("the category panel", () => {
     await plugin.showCategory(plugin.settings.categories[1])
     expect(isActive("Tort")).toBe(true)
     expect(items()).toEqual(["Three"])
+  })
+
+  it("shows the start of each section's text, unless turned off in settings", async () => {
+    const { plugin, previews } = await openPanel({ "a.md": "# A\n%% category: Criminal %%\nSome **text**\n# B\n%% category: Criminal %%" })
+    expect(previews()).toEqual(["Some text"])
+    plugin.settingTab.display()
+    document.body.append(plugin.settingTab.containerEl)
+    const toggle = plugin.settingTab.containerEl.querySelector("input[type=checkbox]")
+    expect(toggle.checked).toBe(true)
+    toggle.click()
+    await settle()
+    expect(previews()).toEqual([])
+    expect(plugin.saved.showPreviews).toBe(false)
+  })
+
+  it("shows previews for settings saved before they existed", async () => {
+    const saved = { categories: [{ id: "x", name: "X", colour: "red" }] }
+    const { previews } = await openPanel({ "a.md": "# A\n%% category: X %%\ntext" }, saved)
+    expect(previews()).toEqual(["text"])
   })
 
   it("says when notes are still being read", async () => {

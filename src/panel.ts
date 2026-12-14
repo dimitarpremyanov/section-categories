@@ -307,7 +307,11 @@ export class CategoryPanelView extends ItemView {
       group.createDiv({ cls: "sc-panel-file-name", text: file.basename })
 
       for (const section of sections) {
-        const item = group.createDiv({ cls: "sc-panel-item", text: section.heading || "Untitled heading" })
+        const item = group.createDiv({ cls: "sc-panel-item" })
+        item.createDiv({ cls: "sc-panel-heading", text: section.heading || "Untitled heading" })
+        if (this.plugin.settings.showPreviews && section.preview) {
+          item.createDiv({ cls: "sc-panel-preview", text: section.preview })
+        }
         item.style.setProperty("--sc-indent", String(section.level - 1))
         item.addEventListener("click", (event) => {
           // Ctrl clicking opens it in a new tab

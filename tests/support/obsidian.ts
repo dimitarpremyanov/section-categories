@@ -172,6 +172,21 @@ export class SearchComponent extends Text {
   }
 }
 
+class Toggle {
+  inputEl = document.createElement("input")
+  constructor() {
+    this.inputEl.type = "checkbox"
+  }
+  setValue(on: boolean) {
+    this.inputEl.checked = on
+    return this
+  }
+  onChange(handler: (on: boolean) => void) {
+    this.inputEl.addEventListener("change", () => handler(this.inputEl.checked))
+    return this
+  }
+}
+
 class Dropdown {
   selectEl = document.createElement("select")
   addOption(value: string, text: string) {
@@ -228,6 +243,12 @@ export class Setting {
   }
   addColorPicker(build: (text: Text) => unknown) {
     return this.addText(build)
+  }
+  addToggle(build: (toggle: Toggle) => unknown) {
+    const toggle = new Toggle()
+    this.settingEl.append(toggle.inputEl)
+    build(toggle)
+    return this
   }
   addDropdown(build: (dropdown: Dropdown) => unknown) {
     const dropdown = new Dropdown()

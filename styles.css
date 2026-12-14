@@ -71,6 +71,17 @@
   border-radius: var(--radius-s);
 }
 
+/* At most two lines of the section's text */
+.sc-panel-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
 .sc-panel-item:hover {
   background-color: color-mix(in srgb, var(--sc-colour) 15%, transparent);
 }

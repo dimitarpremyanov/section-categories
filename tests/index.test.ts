@@ -18,6 +18,11 @@ describe("CategoryIndex", () => {
     expect(index.count("Tort")).toBe(2)
   })
 
+  it("previews a section's own text, stopping at the next heading", () => {
+    index.update("c.md", "# A\r\n%% category: Tort %%\r\n\r\nFirst\r\nsecond\r\n## B\r\nthird\r\n# C\r\n%% category: Tort %%\r\n## D\r\nfourth")
+    expect(index.sectionsIn("Tort").get("c.md")?.map((section) => section.preview)).toEqual(["First second", ""])
+  })
+
   it("lists names that match no category once each", () => {
     index.update("c.md", "# A\n%% category: OLD, Typo %%")
     expect(index.unmatchedNames(["Tort", "Criminal"])).toEqual(["Old", "Typo"])
