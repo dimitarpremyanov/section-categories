@@ -33,6 +33,8 @@ npm run dev
 
 `npm run build` type-checks the code and makes a minified production build.
 
+`npm test` runs the tests once, and `npm run test:watch` reruns them on every save. They use a stand-in for Obsidian, so changes still need trying in the test vault.
+
 ## Licence
 
 MIT

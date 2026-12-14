@@ -11,7 +11,9 @@ export interface Section {
 }
 
 const HEADING = /^(#{1,6})\s+\S/
-const FENCE = /^\s*(```|~~~)/
+// The start of a code block. A line like ```code``` is inline code, so backticks cannot follow.
+const FENCE_OPEN = /^\s*(`{3,}(?=[^`]*$)|~{3,})/
+const FENCE_CLOSE = /^\s*(`{3,}|~{3,})\s*$/
 const MARKER = /^\s*%%\s*category:\s*(.*?)\s*%%\s*$/i
 
 // Reads a line like "%% category: Criminal, To revise %%" and returns the names,
@@ -98,7 +100,8 @@ export function findSections(lines: string[]): Section[] {
   const sections: Section[] = []
   // Sections that have started but not ended yet, outermost first
   const open: Section[] = []
-  let inCodeBlock = false
+  // The fence that started the current code block, or null outside one
+  let fence: string | null = null
   const propertiesEnd = findPropertiesEnd(lines)
 
   lines.forEach((line, index) => {
@@ -106,11 +109,17 @@ export function findSections(lines: string[]): Section[] {
     if (index <= propertiesEnd) return
 
     // Lines starting with # inside code blocks are not headings
-    if (FENCE.test(line)) {
-      inCodeBlock = !inCodeBlock
+    if (fence !== null) {
+      // Only the same kind of fence, at least as long, ends the block. Others are part of the code.
+      const closing = FENCE_CLOSE.exec(line)
+      if (closing && closing[1].startsWith(fence)) fence = null
       return
     }
-    if (inCodeBlock) return
+    const opening = FENCE_OPEN.exec(line)
+    if (opening) {
+      fence = opening[1]
+      return
+    }
 
     const match = HEADING.exec(line)
     if (!match) return

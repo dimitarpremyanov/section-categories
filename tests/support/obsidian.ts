@@ -1,0 +1,228 @@
+// A small stand-in for the parts of Obsidian the plugin uses.
+// It copies how they are meant to behave, so it cannot catch Obsidian itself behaving differently.
+
+import { StateField } from "@codemirror/state"
+
+// Everything shown to the user, for tests to check
+export const notices: string[] = []
+export const modals: any[] = []
+
+export class Notice {
+  constructor(message: string) {
+    notices.push(message)
+  }
+}
+
+export const editorLivePreviewField = StateField.define<boolean>({ create: () => false, update: (value) => value })
+
+export function debounce(callback: () => void, wait: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const run = () => {
+    clearTimeout(timer)
+    timer = setTimeout(callback, wait)
+  }
+  return Object.assign(run, { cancel: () => clearTimeout(timer) })
+}
+
+export class TFile {
+  constructor(public path: string) {}
+  get basename() {
+    return this.path.split("/").pop()!.replace(/\.md$/, "")
+  }
+}
+
+export class Plugin {
+  commands = new Map<string, any>()
+  views = new Map<string, (leaf: any) => any>()
+  settingTab: any
+  saved: any = null
+  private cleanups: (() => void)[] = []
+
+  constructor(public app: any) {}
+
+  addCommand(command: any) {
+    this.commands.set(command.id, command)
+    return command
+  }
+  removeCommand(id: string) {
+    this.commands.delete(id)
+  }
+  addSettingTab(tab: any) {
+    this.settingTab = tab
+  }
+  addRibbonIcon() {}
+  registerView(type: string, make: (leaf: any) => any) {
+    this.views.set(type, make)
+  }
+  registerEditorExtension() {}
+  registerMarkdownPostProcessor() {}
+  registerEvent() {}
+  register(cleanup: () => void) {
+    this.cleanups.push(cleanup)
+  }
+  unload() {
+    for (const cleanup of this.cleanups) cleanup()
+  }
+  async loadData() {
+    return this.saved && structuredClone(this.saved)
+  }
+  async saveData(data: any) {
+    this.saved = structuredClone(data)
+  }
+}
+
+export class ItemView {
+  app: any
+  contentEl = document.createElement("div")
+  constructor(public leaf: any) {
+    this.app = leaf.app
+  }
+  getState() {
+    return {}
+  }
+  async setState() {}
+}
+
+export class MarkdownView {
+  file: TFile | null = null
+  editor: any = {}
+  previewMode = { rerender() {} }
+  async save() {}
+}
+
+export class Modal {
+  titleText = ""
+  contentEl = document.createElement("div")
+  isOpen = false
+  constructor(public app: any) {}
+  setTitle(title: string) {
+    this.titleText = title
+  }
+  onOpen() {}
+  onClose() {}
+  open() {
+    this.isOpen = true
+    modals.push(this)
+    this.onOpen()
+  }
+  close() {
+    this.isOpen = false
+    this.onClose()
+  }
+}
+
+export class FuzzySuggestModal extends Modal {
+  placeholder = ""
+  setPlaceholder(text: string) {
+    this.placeholder = text
+  }
+}
+
+export class PluginSettingTab {
+  containerEl = document.createElement("div")
+  constructor(public app: any) {}
+}
+
+class Button {
+  el = document.createElement("button")
+  setButtonText(text: string) {
+    this.el.textContent = text
+    return this
+  }
+  setTooltip(text: string) {
+    this.el.setAttribute("aria-label", text)
+    return this
+  }
+  setIcon() {
+    return this
+  }
+  setCta() {
+    return this
+  }
+  setWarning() {
+    return this
+  }
+  onClick(handler: () => void) {
+    this.el.addEventListener("click", handler)
+    return this
+  }
+}
+
+class Text {
+  inputEl = document.createElement("input")
+  setValue(value: string) {
+    this.inputEl.value = value
+    return this
+  }
+  onChange(handler: (value: string) => void) {
+    this.inputEl.addEventListener("input", () => handler(this.inputEl.value))
+    return this
+  }
+}
+
+class Dropdown {
+  selectEl = document.createElement("select")
+  addOption(value: string, text: string) {
+    const option = document.createElement("option")
+    option.value = value
+    option.textContent = text
+    this.selectEl.append(option)
+    return this
+  }
+  setValue(value: string) {
+    this.selectEl.value = value
+    return this
+  }
+  onChange(handler: (value: string) => void) {
+    this.selectEl.addEventListener("change", () => handler(this.selectEl.value))
+    return this
+  }
+}
+
+export class Setting {
+  settingEl = document.createElement("div")
+  private nameEl = document.createElement("div")
+  private descEl = document.createElement("div")
+  constructor(container: HTMLElement) {
+    this.settingEl.className = "setting-item"
+    this.settingEl.append(this.nameEl, this.descEl)
+    container.append(this.settingEl)
+  }
+  setName(text: string) {
+    this.nameEl.textContent = text
+    return this
+  }
+  setDesc(text: string) {
+    this.descEl.textContent = text
+    return this
+  }
+  setHeading() {
+    return this
+  }
+  addButton(build: (button: Button) => unknown) {
+    const button = new Button()
+    this.settingEl.append(button.el)
+    build(button)
+    return this
+  }
+  addExtraButton(build: (button: Button) => unknown) {
+    return this.addButton(build)
+  }
+  addText(build: (text: Text) => unknown) {
+    const text = new Text()
+    this.settingEl.append(text.inputEl)
+    build(text)
+    return this
+  }
+  addColorPicker(build: (text: Text) => unknown) {
+    return this.addText(build)
+  }
+  addDropdown(build: (dropdown: Dropdown) => unknown) {
+    const dropdown = new Dropdown()
+    this.settingEl.append(dropdown.selectEl)
+    build(dropdown)
+    return this
+  }
+}
+
+export const Keymap = { isModEvent: () => false }
