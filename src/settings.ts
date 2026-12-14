@@ -1,9 +1,11 @@
 import { App, PluginSettingTab, Setting } from "obsidian"
 import type SectionCategoriesPlugin from "./main"
 import { CategoryNameModal } from "./name-modal"
-import { categoryNameProblem } from "./sections"
+import { categoryNameProblem, newCategoryId } from "./sections"
 
 export interface Category {
+  // Never changes, so hotkeys keep working when the category is renamed
+  id: string
   name: string
   colour: string
 }
@@ -14,9 +16,9 @@ export interface SectionCategoriesSettings {
 
 export const DEFAULT_SETTINGS: SectionCategoriesSettings = {
   categories: [
-    { name: "Criminal", colour: "#e5484d" },
-    { name: "Tort", colour: "#3e63dd" },
-    { name: "To revise", colour: "#f76b15" },
+    { id: "criminal", name: "Criminal", colour: "#e5484d" },
+    { id: "tort", name: "Tort", colour: "#3e63dd" },
+    { id: "to-revise", name: "To revise", colour: "#f76b15" },
   ],
 }
 
@@ -34,7 +36,9 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Categories")
-      .setDesc("Sections tagged with a category get its colour. Renaming a category also updates the notes that use it.")
+      .setDesc(
+        "Sections tagged with a category get its colour. Renaming a category also updates the notes that use it. To give a category a hotkey, search for its name in Obsidian's Hotkeys settings."
+      )
       .setHeading()
 
     this.plugin.settings.categories.forEach((category, index) => {
@@ -75,7 +79,12 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
       initial: "",
       validate: (name) => this.nameProblem(name),
       onSubmit: async (name) => {
-        this.plugin.settings.categories.push({ name, colour: "#888888" })
+        const { categories } = this.plugin.settings
+        const id = newCategoryId(
+          name,
+          categories.map((category) => category.id)
+        )
+        categories.push({ id, name, colour: "#888888" })
         await this.plugin.saveSettings()
         this.display()
       },

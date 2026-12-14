@@ -8,8 +8,10 @@ import { CategoryPickerModal } from "./picker"
 import { createReadingProcessor } from "./reading"
 import {
   Section,
+  chooseCategory,
   findSections,
   formatMarker,
+  newCategoryId,
   renameCategoryInText,
   sameName,
   sectionAtLine,
@@ -21,6 +23,9 @@ export default class SectionCategoriesPlugin extends Plugin {
   settings: SectionCategoriesSettings = structuredClone(DEFAULT_SETTINGS)
   index = new CategoryIndex()
   private explorerDots: ExplorerDots | null = null
+
+  // The name each category's commands were last registered under, by category id
+  private commandNames = new Map<string, string>()
 
   // The last known section summary of each note, used to spot when reading view needs redrawing
   private signatures = new Map<string, string>()
@@ -83,6 +88,8 @@ export default class SectionCategoriesPlugin extends Plugin {
       editorCallback: (editor) => this.pickCategory(editor, "add"),
     })
 
+    this.syncCategoryCommands()
+
     this.addCommand({
       id: "clear-section",
       name: "Remove categories from current section",
@@ -119,9 +126,47 @@ export default class SectionCategoriesPlugin extends Plugin {
     return sectionAtLine(sections, editor.getCursor().line)
   }
 
-  // "replace" swaps the section's category for the chosen one.
-  // "add" keeps the existing categories and adds the chosen one.
-  // In both modes, choosing a category the section already has removes it.
+  // Gives every category its own commands, so each one can have a hotkey
+  private syncCategoryCommands(): void {
+    const { categories } = this.settings
+    for (const { id, name } of categories) {
+      if (this.commandNames.get(id) === name) continue
+      this.commandNames.set(id, name)
+      // Registering an id again replaces the old command, which updates its name and keeps its hotkey
+      this.addCategoryCommand(id, `tag-section-${id}`, `Tag current section: ${name}`, "replace")
+      this.addCategoryCommand(id, `add-extra-category-${id}`, `Add extra category to current section: ${name}`, "add")
+    }
+
+    for (const id of Array.from(this.commandNames.keys())) {
+      if (categories.some((category) => category.id === id)) continue
+      this.commandNames.delete(id)
+      // Added in Obsidian 1.7.2. In older versions the commands hide themselves until the next restart.
+      if (typeof this.removeCommand !== "function") continue
+      this.removeCommand(`tag-section-${id}`)
+      this.removeCommand(`add-extra-category-${id}`)
+    }
+  }
+
+  private addCategoryCommand(categoryId: string, commandId: string, name: string, mode: "replace" | "add"): void {
+    this.addCommand({
+      id: commandId,
+      name,
+      editorCheckCallback: (checking, editor) => {
+        const category = this.settings.categories.find((item) => item.id === categoryId)
+        if (!category) return false
+        if (checking) return true
+        const section = this.currentSection(editor)
+        if (!section) {
+          new Notice("Put your cursor in a section under a heading first")
+          return true
+        }
+        this.writeCategories(editor, section, chooseCategory(section.categories, category.name, mode))
+        return true
+      },
+    })
+  }
+
+  // Lets the user choose a category from a list. See chooseCategory for what each mode does.
   pickCategory(editor: Editor, mode: "replace" | "add"): void {
     const section = this.currentSection(editor)
     if (!section) {
@@ -138,16 +183,7 @@ export default class SectionCategoriesPlugin extends Plugin {
         : "Choose a category to add. Choosing a ticked one removes it."
 
     new CategoryPickerModal(this.app, this.settings.categories, section.categories, placeholder, (category) => {
-      const hasIt = section.categories.some((name) => sameName(name, category.name))
-      let updated: string[]
-      if (hasIt) {
-        updated = section.categories.filter((name) => !sameName(name, category.name))
-      } else if (mode === "replace") {
-        updated = [category.name]
-      } else {
-        updated = [...section.categories, category.name]
-      }
-      this.writeCategories(editor, section, updated)
+      this.writeCategories(editor, section, chooseCategory(section.categories, category.name, mode))
     }).open()
   }
 
@@ -250,10 +286,19 @@ export default class SectionCategoriesPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const saved = await this.loadData()
     this.settings = Object.assign(structuredClone(DEFAULT_SETTINGS), saved)
+
+    // Categories saved by earlier versions have no id
+    const takenIds = this.settings.categories.flatMap((category) => (category.id ? [category.id] : []))
+    for (const category of this.settings.categories) {
+      if (category.id) continue
+      category.id = newCategoryId(category.name, takenIds)
+      takenIds.push(category.id)
+    }
   }
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings)
+    this.syncCategoryCommands()
     this.refreshAll()
   }
 }

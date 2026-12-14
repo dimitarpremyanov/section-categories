@@ -43,6 +43,24 @@ export function categoryNameProblem(name: string, otherNames: string[]): string 
   return null
 }
 
+// Makes a permanent id for a category from its name, adding a number if the id is already taken.
+// It depends only on the name, so devices sharing a vault give an older category the same id.
+export function newCategoryId(name: string, takenIds: string[]): string {
+  const base = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "category"
+  let id = base
+  for (let number = 2; takenIds.includes(id); number++) id = `${base}-${number}`
+  return id
+}
+
+// Works out a section's categories after one is chosen.
+// "replace" swaps the section's category for the chosen one.
+// "add" keeps the existing categories and adds the chosen one.
+// In both modes, choosing a category the section already has removes it.
+export function chooseCategory(current: string[], chosen: string, mode: "replace" | "add"): string[] {
+  if (current.some((name) => sameName(name, chosen))) return current.filter((name) => !sameName(name, chosen))
+  return mode === "replace" ? [chosen] : [...current, chosen]
+}
+
 // Swaps a category's name in every marker in a note, leaving the rest of the text untouched
 export function renameCategoryInText(text: string, oldName: string, newName: string): string {
   // Splitting on \n alone keeps any \r on the end of its line, so line endings are preserved
