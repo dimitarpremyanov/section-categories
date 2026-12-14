@@ -68,7 +68,7 @@ export class ExplorerDots {
     const dots = row.createSpan({ cls: DOTS_CLASS })
     dots.setAttribute("aria-label", categories.map((category) => category.name).join(", "))
     for (const category of categories) {
-      dots.createSpan({ cls: "sc-explorer-dot" }).style.setProperty("--sc-colour", category.colour)
+      dots.createSpan({ cls: "sc-dot" }).style.setProperty("--sc-colour", category.colour)
     }
     this.drawn.set(row, { key, dots })
   }

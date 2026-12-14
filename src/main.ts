@@ -3,6 +3,7 @@ import type { EditorView } from "@codemirror/view"
 import type { TagAction } from "./delete-modal"
 import { refreshEffect, sectionColourExtension } from "./editor"
 import { ExplorerDots } from "./explorer"
+import { hideMarkersExtension } from "./hide-markers"
 import { CategoryIndex } from "./index"
 import { CategoryPanelView, PANEL_VIEW } from "./panel"
 import { CategoryPickerModal } from "./picker"
@@ -36,6 +37,7 @@ export default class SectionCategoriesPlugin extends Plugin {
     await this.loadSettings()
     this.addSettingTab(new SectionCategoriesSettingTab(this.app, this))
     this.registerEditorExtension(sectionColourExtension((name) => this.colourFor(name)))
+    this.registerEditorExtension(hideMarkersExtension((name) => this.colourFor(name)))
     this.registerMarkdownPostProcessor(createReadingProcessor((name) => this.colourFor(name)))
 
     // Reading view only redraws the blocks that changed, but tagging a heading changes the colour
