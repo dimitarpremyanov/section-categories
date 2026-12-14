@@ -187,12 +187,27 @@ export class CategoryPanelView extends ItemView {
 
     searchRow.hidden = false
     this.renderAlsoTagged(results, selected, tagged, also)
+    const summary = results.createDiv({ cls: "sc-panel-summary" })
+    const total = countOf(countSections(all), "section")
+    const matching = shown.size === 0 ? "No sections match" : `${countSections(shown)} of ${total}`
+    summary.createSpan({ text: isFiltered ? matching : total })
+    const buttons = summary.createDiv({ cls: "sc-panel-summary-buttons" })
     if (isFiltered) {
-      const summary = results.createDiv({ cls: "sc-panel-summary" })
-      const total = countOf(countSections(all), "section")
-      summary.createSpan({ text: shown.size === 0 ? "No sections match" : `${countSections(shown)} of ${total}` })
-      const clear = summary.createEl("button", { text: "Clear" })
+      const clear = buttons.createEl("button", { text: "Clear" })
       clear.addEventListener("click", () => this.clearFilters())
+    }
+    if (shown.size > 0) {
+      const exportButton = buttons.createEl("button", { text: "Export to note" })
+      exportButton.addEventListener("click", () => {
+        // Stops a double click from making two notes
+        exportButton.disabled = true
+        const names = [selected, ...also].map((category) => category.name).join(" and ")
+        const search = this.search.trim()
+        const description = `tagged ${names}${search ? `, matching "${search}"` : ""}`
+        void this.plugin.exportSections(selected.name, description).finally(() => {
+          exportButton.disabled = false
+        })
+      })
     }
 
     const list = results.createDiv({ cls: "sc-panel-list" })

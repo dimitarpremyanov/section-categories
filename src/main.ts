@@ -1,8 +1,9 @@
-import { Editor, MarkdownView, Notice, Plugin, TFile } from "obsidian"
+import { Editor, MarkdownView, Notice, Plugin, TFile, normalizePath, stripHeadingForLink } from "obsidian"
 import type { EditorView } from "@codemirror/view"
 import type { TagAction } from "./delete-modal"
 import { refreshEffect, sectionColourExtension } from "./editor"
 import { ExplorerDots } from "./explorer"
+import { ExportSource, buildExport, safeFileName } from "./export"
 import { hideMarkersExtension } from "./hide-markers"
 import { SectionJumper } from "./jump"
 import { markerKeysExtension } from "./marker-keys"
@@ -24,6 +25,13 @@ import {
   setCategoriesInText,
 } from "./sections"
 import { Category, DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
+
+// The date where the user is, such as 2026-01-31
+function today(): string {
+  const now = new Date()
+  const pad = (value: number): string => String(value).padStart(2, "0")
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
 
 export default class SectionCategoriesPlugin extends Plugin {
   settings: SectionCategoriesSettings = structuredClone(DEFAULT_SETTINGS)
@@ -272,6 +280,65 @@ export default class SectionCategoriesPlugin extends Plugin {
       return null
     }
     return { ...section, line, categories }
+  }
+
+  // Copies the sections the panel lists for a category into a new note, and opens it.
+  // The description says which sections they are, such as "tagged Criminal and To revise".
+  async exportSections(name: string, description: string): Promise<void> {
+    const { fileManager, vault, workspace } = this.app
+    const listed = (): Map<string, TaggedSection[]> => this.filteredSections(name) ?? this.index.sectionsIn(name)
+    try {
+      await this.saveOpenNotes()
+      const texts = new Map<string, string>()
+      for (const path of listed().keys()) {
+        const file = vault.getAbstractFileByPath(path)
+        if (!(file instanceof TFile)) continue
+        const text = await vault.cachedRead(file)
+        texts.set(path, text)
+        this.index.update(path, text)
+      }
+
+      const path = await this.newNotePath(`${safeFileName(name)} sections`)
+      const sources: ExportSource[] = []
+      // Listed again, as the line numbers may have changed when the notes were read
+      for (const [sourcePath, sections] of listed()) {
+        const file = vault.getAbstractFileByPath(sourcePath)
+        const text = texts.get(sourcePath)
+        if (!(file instanceof TFile) || text === undefined) continue
+        sources.push({
+          title: file.basename,
+          path: sourcePath,
+          text,
+          headingLines: sections.map((section) => section.line),
+          linkTo: (line) => {
+            const heading = sections.find((section) => section.line === line)?.heading ?? ""
+            return fileManager.generateMarkdownLink(file, path, `#${stripHeadingForLink(heading)}`, "Open original")
+          },
+        })
+      }
+
+      const total = countOf(
+        sources.reduce((sum, source) => sum + source.headingLines.length, 0),
+        "section"
+      )
+      const intro = `${total} ${description}, exported on ${today()}. This is a copy, so changes here do not affect the original notes.`
+      const note = await vault.create(path, buildExport(intro, sources).text)
+      await workspace.getLeaf("tab").openFile(note)
+      new Notice(`Exported ${total} to ${note.basename}`)
+    } catch (error) {
+      console.error(`Section Categories: could not export ${name}`, error)
+      new Notice(`The ${name} sections could not be exported`)
+    }
+  }
+
+  // A path in the usual folder for new notes, with a number added if the name is taken
+  private async newNotePath(name: string): Promise<string> {
+    const { fileManager, vault, workspace } = this.app
+    const folder = fileManager.getNewFileParent(workspace.getActiveFile()?.path ?? "").path
+    for (let number = 1; ; number++) {
+      const path = normalizePath(`${folder}/${name}${number === 1 ? "" : ` ${number}`}.md`)
+      if (!(await vault.adapter.exists(path))) return path
+    }
   }
 
   // Saves open notes, so edits from the last couple of seconds are included in changes

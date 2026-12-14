@@ -18,6 +18,7 @@ Early development. Not yet in the community plugin list.
 - [x] Labels beside each heading showing all of its categories
 - [x] Coloured bands in reading view
 - [x] A side panel listing every section in a category across the vault
+- [x] Export the sections listed in the panel to one note, with links to the originals
 - [x] Change a section's categories by right-clicking it in the panel
 - [x] Text previews in the panel, which can be turned off in settings
 - [x] Search in the panel, and filters for sections with several categories

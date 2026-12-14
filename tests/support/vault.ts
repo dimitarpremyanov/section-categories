@@ -26,12 +26,25 @@ export async function startPlugin(notes: Record<string, string>, saved: object |
 
   const app = {
     metadataCache,
+    fileManager: {
+      getNewFileParent: () => ({ path: "/" }),
+      generateMarkdownLink: (file: TFile, _source: string, subpath = "", alias = "") =>
+        `[[${file.path.replace(/\.md$/, "")}${subpath}${alias && `|${alias}`}]]`,
+    },
     vault: {
       ...events(),
       getMarkdownFiles: () => Object.keys(notes).map((path) => new TFile(path)),
       getAbstractFileByPath: (path: string) => (path in notes ? new TFile(path) : null),
       cachedRead: async (file: TFile) => notes[file.path],
       read: async (file: TFile) => notes[file.path],
+      // Like Windows and macOS, where capitals do not make a different file
+      adapter: {
+        exists: async (path: string) => Object.keys(notes).some((other) => other.toLowerCase() === path.toLowerCase()),
+      },
+      create: async (path: string, text: string) => {
+        setNote(path, text)
+        return new TFile(path)
+      },
       process: async (file: TFile, change: (text: string) => string) => {
         if (locked.has(file.path)) throw new Error("This note is locked")
         written.push(file.path)
@@ -42,6 +55,7 @@ export async function startPlugin(notes: Record<string, string>, saved: object |
     workspace: {
       ...events(),
       onLayoutReady() {},
+      getActiveFile: () => null,
       requestSaveLayout() {},
       async revealLeaf() {},
       getLeavesOfType: (type: string) => leaves[type] ?? [],

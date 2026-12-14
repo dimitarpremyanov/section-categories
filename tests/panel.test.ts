@@ -106,7 +106,7 @@ describe("narrowing down the panel", () => {
 
   it("searches headings and note names, with words in any order", async () => {
     const { type, items, summary } = await open()
-    expect(summary()).toBeUndefined()
+    expect(summary()).toBe("4 sections")
     type("  DISHON ")
     expect(items()).toEqual(["Dishonesty"])
     expect(summary()).toBe("1 of 4 sections")

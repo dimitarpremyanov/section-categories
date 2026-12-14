@@ -291,3 +291,7 @@ export class Setting {
 }
 
 export const Keymap = { isModEvent: () => false }
+
+export const normalizePath = (path: string) => path.replace(/\/+/g, "/").replace(/^\/|\/$/g, "")
+
+export const stripHeadingForLink = (heading: string) => heading.replace(/[#|^:%[\]\\]+/g, " ").replace(/\s+/g, " ").trim()
