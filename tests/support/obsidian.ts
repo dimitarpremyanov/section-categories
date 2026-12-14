@@ -68,6 +68,7 @@ export class Plugin {
   commands = new Map<string, any>()
   views = new Map<string, (leaf: any) => any>()
   settingTab: any
+  suggest: any
   saved: any = null
   private cleanups: (() => void)[] = []
 
@@ -88,6 +89,9 @@ export class Plugin {
     this.views.set(type, make)
   }
   registerEditorExtension() {}
+  registerEditorSuggest(suggest: any) {
+    this.suggest = suggest
+  }
   registerMarkdownPostProcessor() {}
   registerEvent() {}
   register(cleanup: () => void) {
@@ -149,6 +153,11 @@ export class FuzzySuggestModal extends Modal {
   setPlaceholder(text: string) {
     this.placeholder = text
   }
+}
+
+export class EditorSuggest {
+  context: any = null
+  constructor(public app: any) {}
 }
 
 export class PluginSettingTab {

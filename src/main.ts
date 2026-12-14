@@ -25,6 +25,7 @@ import {
   setCategoriesInText,
 } from "./sections"
 import { Category, DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategoriesSettings } from "./settings"
+import { CategorySuggest } from "./suggest"
 
 // The date where the user is, such as 2026-01-31
 function today(): string {
@@ -110,6 +111,7 @@ export default class SectionCategoriesPlugin extends Plugin {
     })
 
     this.syncCategoryCommands()
+    this.registerEditorSuggest(new CategorySuggest(this.app, () => this.settings.categories))
 
     this.addCommand({
       id: "next-section",
