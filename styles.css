@@ -1,12 +1,28 @@
+/* Band strengths other than medium, from the plugin's settings */
+.sc-band-line {
+  --sc-band: 0%;
+  --sc-band-heading: 0%;
+}
+
+.sc-band-light {
+  --sc-band: 6%;
+  --sc-band-heading: 12%;
+}
+
+.sc-band-strong {
+  --sc-band: 22%;
+  --sc-band-heading: 36%;
+}
+
 /* Coloured band on every line of a tagged section */
 .sc-section {
-  background-color: color-mix(in srgb, var(--sc-colour) 12%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band, 12%), transparent);
   box-shadow: inset 3px 0 0 var(--sc-colour);
 }
 
 /* Slightly stronger colour on the heading line */
 .sc-section-heading {
-  background-color: color-mix(in srgb, var(--sc-colour) 22%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band-heading, 22%), transparent);
 }
 
 /* Makes the category marker text quieter without fading the band behind it */
@@ -17,13 +33,13 @@
 
 /* Reading view */
 .sc-reading-section {
-  background-color: color-mix(in srgb, var(--sc-colour) 12%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band, 12%), transparent);
   box-shadow: inset 3px 0 0 var(--sc-colour);
   padding-left: 12px;
 }
 
 .sc-reading-heading {
-  background-color: color-mix(in srgb, var(--sc-colour) 22%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band-heading, 22%), transparent);
 }
 
 /* Category panel */
@@ -71,6 +87,17 @@
   border-radius: var(--radius-s);
 }
 
+/* At most two lines of the section's text */
+.sc-panel-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
 .sc-panel-item:hover {
   background-color: color-mix(in srgb, var(--sc-colour) 15%, transparent);
 }
@@ -78,6 +105,84 @@
 .sc-panel-empty {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+}
+
+/* Narrowing down the panel */
+.sc-panel-search {
+  margin-bottom: 10px;
+}
+
+.sc-panel-search[hidden] {
+  display: none;
+}
+
+.sc-panel-also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.sc-panel-also-label,
+.sc-panel-summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.sc-panel-also .sc-panel-category {
+  height: auto;
+  padding: 2px 8px;
+  font-size: var(--font-ui-smaller);
+}
+
+.sc-panel-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.sc-panel-summary-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.sc-panel-summary button {
+  height: auto;
+  padding: 2px 8px;
+  font-size: var(--font-ui-smaller);
+}
+
+/* Tags that match no category */
+.sc-unmatched {
+  --sc-colour: var(--text-faint);
+}
+
+.sc-unmatched-intro {
+  margin-bottom: 14px;
+}
+
+.sc-panel-list.sc-unmatched {
+  margin-bottom: 20px;
+}
+
+.sc-unmatched-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sc-unmatched-name {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.sc-unmatched-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
 }
 
 /* File explorer dots, on the right of the note's row */
@@ -91,7 +196,36 @@
   padding-inline-start: 6px;
 }
 
-.sc-explorer-dot {
+/* Category labels beside a heading */
+.sc-labels {
+  margin-inline-start: 8px;
+  user-select: none;
+}
+
+.sc-label {
+  display: inline-block;
+  margin-inline-end: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--sc-colour);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--sc-colour) 18%, var(--background-primary));
+  color: var(--text-normal);
+  cursor: pointer;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-style: normal;
+  font-weight: var(--font-normal);
+  letter-spacing: normal;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.sc-label:hover {
+  background-color: color-mix(in srgb, var(--sc-colour) 35%, var(--background-primary));
+}
+
+.sc-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;

@@ -2,7 +2,8 @@
 // reading every note again each time it draws
 
 import { App } from "obsidian"
-import { findSections, sameName } from "./sections"
+import { previewText } from "./preview"
+import { findSections, headingText, sameName } from "./sections"
 
 export interface TaggedSection {
   path: string
@@ -10,10 +11,9 @@ export interface TaggedSection {
   line: number
   level: number
   categories: string[]
+  // The start of the section's text, or empty if it has none
+  preview: string
 }
-
-// The # marks at the start of a heading, and any closing # marks at the end
-const HEADING_MARKS = /^#{1,6}\s+|\s+#+\s*$/g
 
 export class CategoryIndex {
   private byFile = new Map<string, TaggedSection[]>()
@@ -75,6 +75,20 @@ export class CategoryIndex {
     return (this.byFile.get(path) ?? []).flatMap((section) => section.categories)
   }
 
+  // Names used in notes that match none of the given categories, such as typos or tags left
+  // behind by a deleted category. Spelled the way they are first found.
+  unmatchedNames(categories: string[]): string[] {
+    const known = new Set(categories.map((name) => name.trim().toLowerCase()))
+    const found = new Map<string, string>()
+    for (const sections of this.byFile.values()) {
+      for (const name of sections.flatMap((section) => section.categories)) {
+        const key = name.trim().toLowerCase()
+        if (!known.has(key) && !found.has(key)) found.set(key, name)
+      }
+    }
+    return Array.from(found.values()).sort((a, b) => a.localeCompare(b))
+  }
+
   count(category: string): number {
     let total = 0
     for (const sections of this.byFile.values()) {
@@ -90,15 +104,18 @@ export class CategoryIndex {
       return
     }
     const lines = text.split(/\r?\n/)
-    const tagged = findSections(lines)
-      .filter((section) => section.categories.length > 0)
-      .map((section) => ({
+    const tagged = findSections(lines).flatMap((section, position, all) => {
+      if (section.categories.length === 0) return []
+      const nextHeading = position + 1 < all.length ? all[position + 1].headingLine : lines.length
+      return {
         path,
-        heading: lines[section.headingLine].replace(HEADING_MARKS, "").trim(),
+        heading: headingText(lines[section.headingLine]),
         line: section.headingLine,
         level: section.level,
         categories: section.categories,
-      }))
+        preview: previewText(lines.slice(section.headingLine + 1, nextHeading)),
+      }
+    })
     if (tagged.length > 0) {
       this.byFile.set(path, tagged)
     } else {

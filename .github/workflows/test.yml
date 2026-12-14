@@ -1,0 +1,35 @@
+# Builds the plugin and runs the tests on every push, to any branch.
+# The result shows as a tick or a cross next to the commit, and on its pull request.
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+  # Adds a button to run it by hand from the Actions tab
+  workflow_dispatch:
+
+# It only needs to read the code
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels a run that is still going
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # Installs exactly the versions in package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
