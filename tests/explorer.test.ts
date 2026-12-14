@@ -37,6 +37,16 @@ describe("file explorer dots", () => {
     expect(dots("a.md")).toEqual(["green"])
   })
 
+  it("can be turned off and on again in settings", async () => {
+    const { plugin, dots } = await openExplorer({ "a.md": "# A\n%% category: Tort %%" })
+    plugin.settings.showExplorerDots = false
+    await plugin.saveSettings()
+    expect(dots("a.md")).toEqual([])
+    plugin.settings.showExplorerDots = true
+    await plugin.saveSettings()
+    expect(dots("a.md")).toEqual([BLUE])
+  })
+
   it("waits for a pause in typing before redrawing", async () => {
     const { setNote, dots } = await openExplorer({ "a.md": "# A" })
     vi.useFakeTimers()

@@ -1,12 +1,28 @@
+/* Band strengths other than medium, from the plugin's settings */
+.sc-band-line {
+  --sc-band: 0%;
+  --sc-band-heading: 0%;
+}
+
+.sc-band-light {
+  --sc-band: 6%;
+  --sc-band-heading: 12%;
+}
+
+.sc-band-strong {
+  --sc-band: 22%;
+  --sc-band-heading: 36%;
+}
+
 /* Coloured band on every line of a tagged section */
 .sc-section {
-  background-color: color-mix(in srgb, var(--sc-colour) 12%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band, 12%), transparent);
   box-shadow: inset 3px 0 0 var(--sc-colour);
 }
 
 /* Slightly stronger colour on the heading line */
 .sc-section-heading {
-  background-color: color-mix(in srgb, var(--sc-colour) 22%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band-heading, 22%), transparent);
 }
 
 /* Makes the category marker text quieter without fading the band behind it */
@@ -17,13 +33,13 @@
 
 /* Reading view */
 .sc-reading-section {
-  background-color: color-mix(in srgb, var(--sc-colour) 12%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band, 12%), transparent);
   box-shadow: inset 3px 0 0 var(--sc-colour);
   padding-left: 12px;
 }
 
 .sc-reading-heading {
-  background-color: color-mix(in srgb, var(--sc-colour) 22%, transparent);
+  background-color: color-mix(in srgb, var(--sc-colour) var(--sc-band-heading, 22%), transparent);
 }
 
 /* Category panel */

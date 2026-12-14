@@ -56,6 +56,13 @@ describe("reading view", () => {
     expect(opened).toEqual(["Criminal"])
   })
 
+  it("adds a class for the band strength", () => {
+    const strong = createReadingProcessor((name) => categories.find((item) => item.name === name) ?? null, () => {}, () => "sc-band-strong")
+    const el = document.createElement("div")
+    strong(el, { sourcePath: "a.md", getSectionInfo: () => ({ text, lineStart: 3, lineEnd: 3 }) } as any)
+    expect(el.className).toBe("sc-reading-section sc-band-strong")
+  })
+
   it("leaves blocks without a known category alone", () => {
     expect(draw(text, 5).className).toBe("")
   })

@@ -54,6 +54,43 @@ describe("adding a category", () => {
   })
 })
 
+describe("ordering categories", () => {
+  it("moves them up and down, stopping at the ends", async () => {
+    const { plugin, tab, row } = await openSettings()
+    const arrow = (name: string, label: string) => row(name)!.querySelector<HTMLButtonElement>(`[aria-label='${label}']`)!
+    const names = () => plugin.saved.categories.map((category: any) => category.name)
+    expect(arrow("Criminal", "Move up").disabled).toBe(true)
+    expect(arrow("To revise", "Move down").disabled).toBe(true)
+    arrow("To revise", "Move up").click()
+    await settle()
+    expect(names()).toEqual(["Criminal", "To revise", "Tort"])
+    arrow("Criminal", "Move down").click()
+    await settle()
+    expect(names()).toEqual(["To revise", "Criminal", "Tort"])
+    expect(arrow("To revise", "Move up").disabled).toBe(true)
+    expect(tab.containerEl.textContent.indexOf("To revise")).toBeLessThan(tab.containerEl.textContent.indexOf("Criminal"))
+  })
+
+  it("keeps hotkey commands working", async () => {
+    const { plugin } = await openSettings()
+    const before = plugin.commands.get("tag-section-tort")
+    await plugin.moveCategory(plugin.settings.categories[1], -1)
+    expect(plugin.commands.get("tag-section-tort")).toBe(before)
+  })
+})
+
+describe("appearance", () => {
+  it("saves the colour strength, and keeps the normal one for older settings", async () => {
+    const { plugin, tab } = await openSettings({}, { categories: [] })
+    const select = tab.containerEl.querySelector("select")
+    expect(select.value).toBe("medium")
+    select.value = "strong"
+    select.dispatchEvent(new Event("change"))
+    await settle()
+    expect(plugin.saved.bandStrength).toBe("strong")
+  })
+})
+
 describe("renaming a category", () => {
   it("updates notes and the list, and allows changing only capitals", async () => {
     const { notes, row } = await openSettings({ "a.md": "# A\n%% category: Tort %%" })

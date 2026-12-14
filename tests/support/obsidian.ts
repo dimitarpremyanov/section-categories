@@ -178,6 +178,10 @@ class Button {
   setIcon() {
     return this
   }
+  setDisabled(disabled: boolean) {
+    this.el.disabled = disabled
+    return this
+  }
   setCta() {
     return this
   }

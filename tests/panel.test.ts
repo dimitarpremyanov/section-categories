@@ -44,7 +44,9 @@ describe("the category panel", () => {
     expect(previews()).toEqual(["Some text"])
     plugin.settingTab.display()
     document.body.append(plugin.settingTab.containerEl)
-    const toggle = plugin.settingTab.containerEl.querySelector("input[type=checkbox]")
+    const rows = Array.from<HTMLElement>(plugin.settingTab.containerEl.querySelectorAll(".setting-item"))
+    const row = rows.find((el) => el.firstChild?.textContent === "Show text previews")!
+    const toggle = row.querySelector<HTMLInputElement>("input[type=checkbox]")!
     expect(toggle.checked).toBe(true)
     toggle.click()
     await settle()

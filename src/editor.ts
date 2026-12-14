@@ -7,7 +7,11 @@ import { categoryForEachLine, findSections } from "./sections"
 // Sent to every open editor when the settings change, so the colours redraw
 export const refreshEffect = StateEffect.define<null>()
 
-export function sectionColourExtension(colourFor: (name: string) => string | null) {
+export function sectionColourExtension(
+  colourFor: (name: string) => string | null,
+  // An extra class for the strength of the bands, if they are not the normal strength
+  bandClass: () => string | null = () => null
+) {
   return ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
@@ -35,6 +39,7 @@ export function sectionColourExtension(colourFor: (name: string) => string | nul
           sections.flatMap((section) => (section.markerLine === null ? [] : [section.markerLine]))
         )
 
+        const strength = bandClass()
         const builder = new RangeSetBuilder<Decoration>()
         // Only decorate the lines on screen, which keeps long notes fast
         for (const { from, to } of view.visibleRanges) {
@@ -46,6 +51,7 @@ export function sectionColourExtension(colourFor: (name: string) => string | nul
             const colour = category ? colourFor(category) : null
             const classes: string[] = []
             if (colour) classes.push("sc-section")
+            if (colour && strength) classes.push(strength)
             if (colour && headingLines.has(index)) classes.push("sc-section-heading")
             if (markerLines.has(index)) classes.push("sc-marker")
 

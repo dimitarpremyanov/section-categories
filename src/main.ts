@@ -1,5 +1,6 @@
 import { Editor, MarkdownView, Notice, Plugin, TFile, normalizePath, stripHeadingForLink } from "obsidian"
 import type { EditorView } from "@codemirror/view"
+import { nextColour } from "./colours"
 import type { TagAction } from "./delete-modal"
 import { refreshEffect, sectionColourExtension } from "./editor"
 import { ExplorerDots } from "./explorer"
@@ -49,14 +50,19 @@ export default class SectionCategoriesPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings()
     this.addSettingTab(new SectionCategoriesSettingTab(this.app, this))
-    this.registerEditorExtension(sectionColourExtension((name) => this.colourFor(name)))
+    // The medium strength is the normal style, so it needs no class
+    const bandClass = (): string | null => {
+      const { bandStrength } = this.settings
+      return bandStrength === "medium" ? null : `sc-band-${bandStrength}`
+    }
+    this.registerEditorExtension(sectionColourExtension((name) => this.colourFor(name), bandClass))
     const find = (name: string): Category | null => this.categoryFor(name)
     const open = (category: Category): void => {
       void this.showCategory(category)
     }
     this.registerEditorExtension(hideMarkersExtension(find, open))
     this.registerEditorExtension(markerKeysExtension())
-    this.registerMarkdownPostProcessor(createReadingProcessor(find, open))
+    this.registerMarkdownPostProcessor(createReadingProcessor(find, open, bandClass))
 
     // Reading view only redraws the blocks that changed, but tagging a heading changes the colour
     // of every block below it. So when a note's sections change, redraw its reading view fully.
@@ -84,7 +90,9 @@ export default class SectionCategoriesPlugin extends Plugin {
     })
 
     // The dots in the file explorer. A layout change can mean the file explorer was just opened.
-    const explorerDots = new ExplorerDots(this.app, this.index, () => this.settings.categories)
+    const explorerDots = new ExplorerDots(this.app, this.index, () =>
+      this.settings.showExplorerDots ? this.settings.categories : []
+    )
     this.explorerDots = explorerDots
     this.register(() => explorerDots.destroy())
     this.registerEvent(this.app.workspace.on("layout-change", () => explorerDots.scheduleRefresh()))
@@ -378,7 +386,18 @@ export default class SectionCategoriesPlugin extends Plugin {
       name,
       categories.map((category) => category.id)
     )
-    categories.push({ id, name, colour: "#888888" })
+    categories.push({ id, name, colour: nextColour(categories.map((category) => category.colour)) })
+    await this.saveSettings()
+  }
+
+  // Moves a category one place up or down the list, which is also its order everywhere else
+  async moveCategory(category: Category, step: 1 | -1): Promise<void> {
+    const { categories } = this.settings
+    const from = categories.indexOf(category)
+    const to = from + step
+    if (from === -1 || to < 0 || to >= categories.length) return
+    categories.splice(from, 1)
+    categories.splice(to, 0, category)
     await this.saveSettings()
   }
 

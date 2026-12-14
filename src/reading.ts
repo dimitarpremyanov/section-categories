@@ -13,7 +13,12 @@ interface NoteLines {
   headings: Map<number, string[]>
 }
 
-export function createReadingProcessor(find: FindCategory, open: OpenCategory) {
+export function createReadingProcessor(
+  find: FindCategory,
+  open: OpenCategory,
+  // An extra class for the strength of the bands, if they are not the normal strength
+  bandClass: () => string | null = () => null
+) {
   // Every block in a note gets the same full text, so the sections are worked out
   // once per note and reused for the rest of its blocks
   const cache = new Map<string, NoteLines>()
@@ -48,6 +53,8 @@ export function createReadingProcessor(find: FindCategory, open: OpenCategory) {
 
     el.addClass("sc-reading-section")
     if (names) el.addClass("sc-reading-heading")
+    const strength = bandClass()
+    if (strength) el.addClass(strength)
     el.style.setProperty("--sc-colour", category.colour)
   }
 }

@@ -14,6 +14,7 @@ Early development. Not yet in the community plugin list.
 - [x] Tag the section under the cursor with a category using a hotkey or the right-click menu
 - [x] A command for each category, so each one can have its own hotkey
 - [x] Category suggestions while typing a marker by hand
+- [x] Settings for the order of categories, the strength of their colours, and the explorer dots
 - [x] Coloured bands on tagged sections in the editor
 - [x] Category markers hidden in live preview until you need them
 - [x] Labels beside each heading showing all of its categories

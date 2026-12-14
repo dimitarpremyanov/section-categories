@@ -13,6 +13,7 @@ import { editorLivePreviewField } from "./support/obsidian"
 let view: EditorView
 let colours: Record<string, string>
 let opened: string[]
+let strength: string | null
 const mode = new Compartment()
 const livePreview = (on: boolean) => editorLivePreviewField.init(() => on)
 const colourFor = (name: string) => colours[name.toLowerCase()] ?? null
@@ -40,7 +41,7 @@ function open(text: string, extra: Extension = []) {
         keymap.of(defaultKeymap),
         history(),
         mode.of(livePreview(true)),
-        sectionColourExtension(colourFor),
+        sectionColourExtension(colourFor, () => strength),
         hideMarkersExtension(find, (category) => opened.push(category.name)),
         markerKeysExtension(),
         codeFolding(),
@@ -67,6 +68,7 @@ const moveTo = (text: string) => view.dispatch({ selection: { anchor: view.state
 beforeEach(() => {
   colours = { criminal: "red", tort: "blue" }
   opened = []
+  strength = null
 })
 afterEach(() => view.destroy())
 
@@ -76,6 +78,17 @@ describe("coloured bands", () => {
     expect(lineEls().map((line) => line.classList.contains("sc-section"))).toEqual([false, true, true, true, false])
     expect(lineEls()[1].classList.contains("sc-section-heading")).toBe(true)
     expect(lineEls()[3].style.getPropertyValue("--sc-colour")).toBe("blue")
+  })
+})
+
+describe("band strength", () => {
+  it("marks only coloured lines, and changes straight away", () => {
+    open("intro|\n# A\n%% category: Tort %%\ntext")
+    const marked = () => lineEls().map((line) => line.classList.contains("sc-band-light"))
+    expect(marked()).toEqual([false, false, false])
+    strength = "sc-band-light"
+    view.dispatch({ effects: refreshEffect.of(null) })
+    expect(marked()).toEqual([false, true, true])
   })
 })
 

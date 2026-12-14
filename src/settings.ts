@@ -11,8 +11,13 @@ export interface Category {
   colour: string
 }
 
+// "line" has no band, only the coloured line at the side
+export type BandStrength = "line" | "light" | "medium" | "strong"
+
 export interface SectionCategoriesSettings {
   categories: Category[]
+  bandStrength: BandStrength
+  showExplorerDots: boolean
   // Whether the panel shows the start of each section's text
   showPreviews: boolean
 }
@@ -23,6 +28,8 @@ export const DEFAULT_SETTINGS: SectionCategoriesSettings = {
     { id: "tort", name: "Tort", colour: "#3e63dd" },
     { id: "to-revise", name: "To revise", colour: "#f76b15" },
   ],
+  bandStrength: "medium",
+  showExplorerDots: true,
   showPreviews: true,
 }
 
@@ -45,7 +52,8 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
       )
       .setHeading()
 
-    this.plugin.settings.categories.forEach((category) => {
+    const lastIndex = this.plugin.settings.categories.length - 1
+    this.plugin.settings.categories.forEach((category, index) => {
       new Setting(containerEl)
         .setName(category.name)
         .addButton((button) => button.setButtonText("Rename").onClick(() => this.openRename(category)))
@@ -54,6 +62,20 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
             category.colour = value
             await this.plugin.saveSettings()
           })
+        )
+        .addExtraButton((button) =>
+          button
+            .setIcon("arrow-up")
+            .setTooltip("Move up")
+            .setDisabled(index === 0)
+            .onClick(() => this.move(category, -1))
+        )
+        .addExtraButton((button) =>
+          button
+            .setIcon("arrow-down")
+            .setTooltip("Move down")
+            .setDisabled(index === lastIndex)
+            .onClick(() => this.move(category, 1))
         )
         .addExtraButton((button) =>
           button
@@ -70,6 +92,34 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
         .onClick(() => this.openAdd())
     )
 
+    new Setting(containerEl).setName("Appearance").setHeading()
+
+    new Setting(containerEl)
+      .setName("Section colour strength")
+      .setDesc("How strong the coloured background of tagged sections is.")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("line", "Side line only")
+          .addOption("light", "Light")
+          .addOption("medium", "Medium")
+          .addOption("strong", "Strong")
+          .setValue(this.plugin.settings.bandStrength)
+          .onChange(async (value) => {
+            this.plugin.settings.bandStrength = value as BandStrength
+            await this.plugin.saveSettings()
+          })
+      )
+
+    new Setting(containerEl)
+      .setName("Show dots in the file explorer")
+      .setDesc("Shows a dot for each category used in a note, next to the note's name.")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showExplorerDots).onChange(async (value) => {
+          this.plugin.settings.showExplorerDots = value
+          await this.plugin.saveSettings()
+        })
+      )
+
     new Setting(containerEl)
       .setName("Show text previews")
       .setDesc("Shows the start of each section's text in the category panel.")
@@ -79,6 +129,11 @@ export class SectionCategoriesSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings()
         })
       )
+  }
+
+  private async move(category: Category, step: 1 | -1): Promise<void> {
+    await this.plugin.moveCategory(category, step)
+    this.display()
   }
 
   private openAdd(): void {
