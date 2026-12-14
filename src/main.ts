@@ -4,6 +4,7 @@ import type { TagAction } from "./delete-modal"
 import { refreshEffect, sectionColourExtension } from "./editor"
 import { ExplorerDots } from "./explorer"
 import { hideMarkersExtension } from "./hide-markers"
+import { SectionJumper } from "./jump"
 import { markerKeysExtension } from "./marker-keys"
 import { CategoryIndex } from "./index"
 import { CategoryPanelView, PANEL_VIEW } from "./panel"
@@ -26,6 +27,7 @@ import { Category, DEFAULT_SETTINGS, SectionCategoriesSettingTab, SectionCategor
 export default class SectionCategoriesPlugin extends Plugin {
   settings: SectionCategoriesSettings = structuredClone(DEFAULT_SETTINGS)
   index = new CategoryIndex()
+  jumper = new SectionJumper(this)
   private explorerDots: ExplorerDots | null = null
 
   // The name each category's commands were last registered under, by category id
@@ -95,6 +97,22 @@ export default class SectionCategoriesPlugin extends Plugin {
     })
 
     this.syncCategoryCommands()
+
+    this.addCommand({
+      id: "next-section",
+      name: "Go to next section in this category",
+      callback: () => {
+        void this.jumper.jump(1)
+      },
+    })
+
+    this.addCommand({
+      id: "previous-section",
+      name: "Go to previous section in this category",
+      callback: () => {
+        void this.jumper.jump(-1)
+      },
+    })
 
     this.addCommand({
       id: "clear-section",
@@ -265,8 +283,9 @@ export default class SectionCategoriesPlugin extends Plugin {
     this.reportFailed(name, failed)
   }
 
-  // Keeps the panel on the same sections when their category gets a different name
+  // Keeps the panel and the jump commands on the same sections when their category gets a different name
   private updatePanelChoice(oldName: string, newName: string): void {
+    this.jumper.categoryRenamed(oldName, newName)
     for (const leaf of this.app.workspace.getLeavesOfType(PANEL_VIEW)) {
       if (leaf.view instanceof CategoryPanelView) leaf.view.categoryRenamed(oldName, newName)
     }

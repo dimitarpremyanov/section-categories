@@ -11,6 +11,7 @@ export class Notice {
   constructor(message: string) {
     notices.push(message)
   }
+  hide() {}
 }
 
 export const editorLivePreviewField = StateField.define<boolean>({ create: () => false, update: (value) => value })

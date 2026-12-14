@@ -1,6 +1,6 @@
 // The sidebar panel that lists every section with the chosen category across the vault
 
-import { ItemView, Keymap, MarkdownView, Notice, TFile, ViewStateResult, WorkspaceLeaf, debounce } from "obsidian"
+import { ItemView, Keymap, Notice, TFile, ViewStateResult, WorkspaceLeaf, debounce } from "obsidian"
 import type SectionCategoriesPlugin from "./main"
 import { CategoryPickerModal } from "./picker"
 import { categoryNameProblem, countOf, sameName } from "./sections"
@@ -96,6 +96,7 @@ export class CategoryPanelView extends ItemView {
       }
       button.addEventListener("click", () => {
         this.selected = category.name
+        this.plugin.jumper.choose(category.name)
         this.showUnmatched = false
         this.app.workspace.requestSaveLayout()
         this.render()
@@ -198,23 +199,10 @@ export class CategoryPanelView extends ItemView {
         const item = group.createDiv({ cls: "sc-panel-item", text: section.heading || "Untitled heading" })
         item.style.setProperty("--sc-indent", String(section.level - 1))
         item.addEventListener("click", (event) => {
-          void this.openSection(file, section.line, event)
+          // Ctrl clicking opens it in a new tab
+          void this.plugin.jumper.open(section, name, Keymap.isModEvent(event))
         })
       }
-    }
-  }
-
-  // Opens the note at the section's heading. Ctrl clicking opens it in a new tab.
-  private async openSection(file: TFile, line: number, event: MouseEvent): Promise<void> {
-    const leaf = this.app.workspace.getLeaf(Keymap.isModEvent(event))
-    await leaf.openFile(file, { eState: { line } })
-
-    const view = leaf.view
-    if (view instanceof MarkdownView && view.getMode() === "source") {
-      const position = { line, ch: 0 }
-      view.editor.setCursor(position)
-      view.editor.scrollIntoView({ from: position, to: position }, true)
-      view.editor.focus()
     }
   }
 }
